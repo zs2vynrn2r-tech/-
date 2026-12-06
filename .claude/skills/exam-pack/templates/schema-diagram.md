@@ -19,3 +19,6 @@ Render-check every diagram: nothing overlapping, nothing outside the viewBox, la
 
 ## 2) Boxed 사례 text
 guide "cases" items and mock questions may carry "box": "갑은 …\n을은 …" — a boxed fact pattern (<사례>), shown between the stem and options. Use it for 사례형 and 판례 적용형 questions: put the facts in "box", the question in "q"/"stem". ㄱ·ㄴ·ㄷ 보기 can also go in box.
+
+## 3) 표(table)
+Any text field (list text, frame, why, box, stem) may contain a markdown table: lines starting with '|' (header row, then |---| separator, then rows). The renderer draws it as a bordered table. Use it for 비교표·기간표.

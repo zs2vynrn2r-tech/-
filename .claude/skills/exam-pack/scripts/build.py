@@ -77,6 +77,9 @@ table.a td.no { width:10mm; font-weight:700; }
 table.a td.an { width:30mm; font-weight:700; }
 table.a td.L { width:18mm; color:GREEN; text-align:center; font-size:8.2pt; }
 h3.ans { font-size:15pt; margin:0 0 2mm; }
+table.mt { border-collapse:collapse; margin:2mm 0; font-size:8.4pt; width:100%; }
+table.mt th, table.mt td { border:1px solid #cfcfcf; padding:1.2mm 2mm; text-align:left; vertical-align:top; }
+table.mt th { background:#e6f1ec; color:#123d2d; }
 figure.dg { margin:3mm 0 1mm; padding:3mm; background:#fff; border:1px solid #e3e3e3; border-radius:2mm; break-inside:avoid; }
 figure.dg figcaption { font-size:8pt; color:#555; margin-top:1.5mm; }
 .case .box { border:1px solid #ccc; border-radius:1.5mm; padding:2mm 3mm; margin:1.5mm 0; background:#fafafa; }
@@ -102,10 +105,28 @@ h3.ans { font-size:17pt; margin:0 0 2mm; }
 .sub { font-size:8pt; color:#777; margin-bottom:7mm; }
 """
 
-def md(s):
+def _inline(s):
     s = html.escape(str(s))
-    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    return s.replace("\n", "<br>")
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+
+def md(s):
+    """**bold**, newlines, and markdown tables (lines starting with '|')."""
+    out, rows = [], []
+    def flush():
+        if rows:
+            body = [r for r in rows if not re.fullmatch(r"\|?[\s:|-]+\|?", r)]
+            cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in body]
+            h = "".join(f"<th>{_inline(c)}</th>" for c in cells[0])
+            b = "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in cells[1:])
+            out.append(f'<table class="mt"><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>')
+            rows.clear()
+    for line in str(s).split("\n"):
+        if line.strip().startswith("|"):
+            rows.append(line)
+        else:
+            flush(); out.append(_inline(line) + "<br>")
+    flush()
+    return "".join(out).removesuffix("<br>")
 
 TONES = {  # fill, stroke, text
     "main": ("#e6f1ec", GREEN, "#123d2d"),
