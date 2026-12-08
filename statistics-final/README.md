@@ -1,0 +1,21 @@
+# 통계학 기말고사 대비 (2026-2학기)
+
+시험 범위: 7~13장 (12장 제외) — 판서 11/19 기준. 14·15장은 범위 밖.
+
+## 진행 상황
+- [x] 교재·판서 필기 마크다운 변환 (`source-md/`)
+- [x] 7장 정리본 + 모의고사 (`output/`)
+- [x] 8장 정리본 + 모의고사 (`output/`)
+- [ ] 9장 — 초안 작업 중 (`data/ch9/`, 다음에 검수 후 렌더링)
+- [ ] 10장, 11장, 13장
+
+## 다시 만드는 법
+```
+cd tools && npm install katex playwright
+python3 ../data/ch8/guide8.py      # → guide8.json (스크립트 안 경로는 작업 당시 경로라 필요시 수정)
+node render.js guide8.json guide8.html && node pdf.js /abs/path/guide8.html out.pdf
+node mock.js mock8.json mock8.html && node pdf.js /abs/path/mock8.html out.pdf
+```
+- `render.js`: 정리본 양식 (Frame / List / 용어 · OX · 계산 / 정답·해설, 부록 Z표)
+- `mock.js`: 모의고사 양식 (30문제 + 정답표), JSON의 `chapter` 키로 표지 장 번호 지정
+- 초안은 Sonnet 에이전트, 검수·최종은 Opus
