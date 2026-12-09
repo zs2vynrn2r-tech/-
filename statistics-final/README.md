@@ -19,3 +19,6 @@ node mock.js mock8.json mock8.html && node pdf.js /abs/path/mock8.html out.pdf
 - `render.js`: 정리본 양식 (Frame / List / 용어 · OX · 계산 / 정답·해설, 부록 Z표)
 - `mock.js`: 모의고사 양식 (30문제 + 정답표), JSON의 `chapter` 키로 표지 장 번호 지정
 - 초안은 Sonnet 에이전트, 검수·최종은 Opus
+
+## 문제 작성 규칙 (사용자 요청)
+- 문제는 **통계학 내용**만 낸다. "교재 7장은 ~를 다룬다", "판서에서 ~라고 적었다", "교재 N쪽 설명이 옳다" 같은 교재·필기 자체에 관한 문제는 넣지 않는다.
