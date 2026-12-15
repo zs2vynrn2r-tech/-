@@ -25,14 +25,15 @@ function md(s, display) {
   return out.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>');
 }
 const meta = data.meta;
-let h = `<section class="cover"><div class="kicker">Final · Summary</div>
+let h = meta.compact ? `<section class="mini"><div class="kicker">Final · 시험 직전 60분</div><h1>통계학 <span>${esc(meta.title)}</span></h1>
+<div class="info">${meta.info.map(([k, v]) => `<div><b>${esc(k)}</b><span>${md(v)}</span></div>`).join('')}</div></section>` : `<section class="cover"><div class="kicker">Final · Summary</div>
 <h1>통계학<br><span>${esc(meta.title)}</span></h1>
 <div class="sub">2026-2학기 · 김동진 교수님</div>
 <div class="info">${meta.info.map(([k, v]) => `<div><b>${esc(k)}</b><span>${md(v)}</span></div>`).join('')}</div>
 <div class="toc">${data.chapters.map(c => `<div><span class="n">${esc(c.no)}</span>${esc(c.title)}</div>`).join('')}</div>
 </section>`;
 for (const c of data.chapters) {
-  h += `<section class="ch"><div class="chead"><span class="n">${esc(c.no)}</span><h2>${esc(c.title)}</h2></div>`;
+  h += `<section class="ch${c.nb ? ' nb' : ''}"><div class="chead"><span class="n">${esc(c.no)}</span><h2>${esc(c.title)}</h2></div>`;
   if (c.range) h += `<div class="range">${md(c.range)}</div>`;
   for (const part of c.parts) {
     if (part.kind === 'terms') {
@@ -44,7 +45,7 @@ for (const c of data.chapters) {
       for (const [a, b, w] of part.rows) h += `<tr><td class="k">${md(a)}</td><td class="fx">${md(b)}</td><td class="w">${md(w)}</td></tr>`;
       h += `</tbody></table>`;
     } else if (part.kind === 'note') {
-      h += `<div class="note"><b>${md(part.title)}</b>${part.rows.map(r => `<div>${md(r)}</div>`).join('')}</div>`;
+      h += `<div class="note${part.hot ? ' hot' : ''}"><b>${md(part.title)}</b>${part.rows.map(r => `<div>${md(r)}</div>`).join('')}</div>`;
     } else if (part.kind === 'table') {
       h += `<h3>${md(part.title)}</h3><table class="t"><thead><tr>${part.head.map(x => `<th>${md(x)}</th>`).join('')}</tr></thead><tbody>`;
       for (const r of part.rows) h += `<tr>${r.map((x, i) => `<td${i === 0 ? ' class="k"' : ''}>${md(x)}</td>`).join('')}</tr>`;
@@ -53,6 +54,17 @@ for (const c of data.chapters) {
   }
   h += `</section>`;
 }
+const css2 = meta.compact ? `
+body { font-size:7.9pt; line-height:1.5; }
+.mini h1 { font-size:20pt; margin:0 0 2mm; } .mini h1 span { color:var(--g); font-weight:400; font-size:15pt; }
+.mini .info { margin-top:3mm; padding-top:2mm; font-size:7.9pt; } .mini .kicker { margin-bottom:2mm; }
+.ch { page-break-before:auto; margin-top:7mm; } .ch.nb { page-break-before:always; }
+.chead .n { font-size:18pt; } .chead h2 { font-size:12pt; }
+h3 { font-size:8.8pt; margin:3mm 0 1mm; } td, thead th { padding:1mm 1.6mm; } thead th { font-size:7pt; }
+td.k { width:25mm; } td.fx { width:70mm; } .note { padding:2mm 3.5mm; margin:3mm 0; font-size:7.9pt; }
+.note.hot { border-left-color:#b4451f; background:#fbf3ef; } .note.hot b { color:#b4451f; }
+h3 { break-after:avoid; } .note { break-inside:avoid; }
+` : '';
 const css = `
 @page { size:A4; margin:15mm 14mm 16mm; @bottom-left { content: counter(page); font: 300 8pt 'Noto Sans KR'; color:#aaa; } }
 :root { --g:#1d6b4c; --ink:#111; --mut:#646464; --line:#d6d6d6; --head:#ebebeb; }
@@ -79,6 +91,6 @@ td.k { font-weight:700; width:27mm; } table.f td.k { width:24mm; } td.fx { width
 `;
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(meta.title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=block" rel="stylesheet">
-<style>${katexCss}</style><style>${css}</style></head><body>${h}</body></html>`;
+<style>${katexCss}</style><style>${css}${css2}</style></head><body>${h}</body></html>`;
 fs.writeFileSync(outPath, html);
 console.log('wrote', outPath, html.length, 'katex errors', errors);
