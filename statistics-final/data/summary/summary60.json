@@ -150,7 +150,7 @@
        "몇 명 필요?",
        "평균 / 비율",
        "Z",
-       "$\\left(\\frac{Z\\sigma}{e}\\right)^2$ / $\\frac{Z^2\\hat p(1-\\hat p)}{e^2}$ → 올림"
+       "평균: $n=\\left(\\frac{Z\\sigma}{e}\\right)^2$ · 비율: $n=\\frac{Z^2\\hat p(1-\\hat p)}{e^2}$ → 올림"
       ],
       [
        "관계 · 예측",
