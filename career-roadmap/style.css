@@ -1,7 +1,7 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dose (deal 1/3, seed korean-career-roadmap-app-db08·a0f64834·2026-12-23·r0)
- * nav: top bar with eight tabs, sideways scroll on phones · signature: the stages to the goal as four deepening blues under the next-deadline countdown · states: signed out, loading, form error, generating, failed, empty, full · recoloured at the owner's request: white paper, one blue, flat controls, no shadows
+/* Hallmark · shape: app screen · genre: modern-minimal · redesign: full · theme: Dose (deal 1/3, seed korean-career-roadmap-app-db08·a0f64834·2026-12-23·r0)
+ * nav: top bar with eight tabs, sideways scroll on phones · signature: a lighthouse under star trails, then the next-deadline countdown set on a photograph of the field · states: signed out, loading, form error, generating, failed, empty, full · recoloured at the owner's request: white paper, one blue, flat controls, no shadows; photographs at the owner's request, library 15, cool wash
  * axes: light/grotesk-sans/chromatic-blue · posture: committed · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, it follows the owner's own roadmap site on purpose; the compartments are what this one adds */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the tabs keep the owner's own roadmap site on purpose; the photographs are what this one adds */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -11,6 +11,7 @@ h2 { font-size: 1.3rem; line-height: 1.35; }
 h3 { font-size: 1.0625rem; line-height: 1.45; letter-spacing: 0; font-family: var(--font-body); }
 ul, ol { margin: 0; padding-left: 1.2em; }
 main { padding-block: var(--space-xl) var(--space-3xl); }
+main:not(.wrap) { padding-top: 0; }
 main:focus { outline: none; }
 .wrap { width: 100%; max-width: 1160px; margin-inline: auto; padding-inline: var(--gutter); }
 .muted, .help { color: var(--color-muted); }
@@ -40,11 +41,36 @@ main:focus { outline: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
 
+/* photographs: one cool wash over all of them, so pictures from many hands sit together */
+.pic { position: absolute; inset: 0; isolation: isolate; background: var(--color-night); }
+.pic::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--color-accent-deep); mix-blend-mode: color; opacity: 0.42; }
+.over { position: relative; z-index: 3; color: var(--color-on-photo); }
+.hero, .banner { position: relative; display: flex; overflow: hidden; }
+.hero::before, .banner::before { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, var(--color-scrim) 45%, transparent); }
+
 /* start */
-.start { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: center; padding-block: var(--space-lg); }
-.start h1 { font-size: 2.488rem; line-height: 1.2; max-width: 14ch; }
-.start .stack { align-items: flex-start; }
-.sample .cap { margin-bottom: var(--space-sm); color: var(--color-muted); font-size: 0.95rem; }
+.hero { min-height: min(46rem, calc(100svh - 65px)); align-items: center; }
+.hero .pic::after { opacity: 0; }
+.hero .pic img { object-position: 70% 100%; }
+.hero .over { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-lg); padding-block: var(--space-2xl); }
+.hero h1 { font-size: 3.4rem; line-height: 1.18; max-width: 11ch; }
+.hero .over > p { max-width: 34rem; font-size: 1.15rem; }
+.hero .over > .help { font-size: 0.95rem; color: var(--color-on-photo-2); }
+.hero .card { width: min(100%, 26rem); color: var(--color-ink); }
+.sample, .fields { padding-top: var(--space-3xl); }
+.sample h2, .fields h2 { font-size: 1.728rem; }
+.sample .route { margin-top: var(--space-lg); }
+.shots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-lg); margin-top: var(--space-lg); }
+.shots figure { margin: 0; grid-column: span 2; } .shots figure:nth-child(1), .shots figure:nth-child(4) { grid-column: span 4; }
+.shots .pic { position: relative; inset: auto; height: 320px; border-radius: var(--radius-card); }
+.shots figcaption { margin-top: var(--space-xs); font-weight: 500; }
+
+/* the picture at the head of each screen */
+.banner { min-height: 200px; border-radius: var(--radius-card); align-items: flex-end; }
+.banner .over { padding: var(--space-lg); max-width: 36rem; display: flex; flex-direction: column; gap: var(--space-xs); }
+.banner h1 { font-size: 2.074rem; }
+.banner:has(.due) { min-height: 380px; }
+.due { margin-top: var(--space-lg); }
 
 /* the stages, as compartments */
 .route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); }
@@ -56,7 +82,7 @@ main:focus { outline: none; }
 
 /* home */
 .now { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-xl); align-items: start; }
-.dday { font-family: var(--font-display); font-weight: 700; font-size: 5.2rem; line-height: 1.05; letter-spacing: var(--tracking-display); color: var(--color-accent-deep); font-variant-numeric: tabular-nums; }
+.dday { font-family: var(--font-display); font-weight: 700; font-size: 5.2rem; line-height: 1.05; letter-spacing: var(--tracking-display); font-variant-numeric: tabular-nums; }
 .lanes, .days, .checks, .tasks { list-style: none; padding: 0; margin: 0; }
 .lanes li { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) auto; gap: var(--space-sm); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); align-items: baseline; }
 .lanes li:first-child, .checks li:first-child, .days > li:first-child { border-top: 0; }
@@ -111,11 +137,14 @@ td:first-child { font-weight: 600; }
 
 @media (max-width: 60rem) {
   .top-in { flex-wrap: wrap; gap: 0; } .mark { width: 100%; } .tabs { margin-left: calc(-1 * var(--space-sm)); width: calc(100% + var(--space-sm)); padding-top: 0; }
-  .start, .now { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  .now { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  .hero::before, .banner::before { background: var(--color-scrim-flat); }
 }
 @media (max-width: 40rem) {
   main { padding-block: var(--space-lg) var(--space-2xl); }
-  .start h1 { font-size: 2.074rem; }
+  .hero h1 { font-size: 2.488rem; } .hero .over { padding-block: var(--space-xl); } .banner h1 { font-size: 1.728rem; }
+  .sample, .fields { padding-top: var(--space-2xl); } .shots { gap: var(--space-md); }
+  .shots figure, .shots figure:nth-child(1), .shots figure:nth-child(4) { grid-column: span 6; } .shots .pic { height: 210px; }
   .route, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .route li { min-height: 112px; }
   .two, .month, .days > li { grid-template-columns: minmax(0, 1fr); } .days > li, .month { gap: var(--space-2xs); }
   .card { padding: var(--space-md); }
@@ -133,3 +162,8 @@ td:first-child { font-weight: 600; }
 .login { gap: var(--space-sm); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); padding-block: var(--space-lg); }
 .foot[hidden] { display: none; }
+
+/* who took the photographs */
+.credits { padding-block: var(--space-lg); color: var(--color-muted); font-size: 0.9rem; border-top: var(--rule-hair) solid var(--color-rule); }
+.credits summary { cursor: pointer; padding-block: var(--space-sm); text-decoration: underline; text-underline-offset: 0.16em; width: max-content; }
+.credits ul { list-style: none; padding: 0; columns: 2 20rem; }

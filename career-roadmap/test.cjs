@@ -42,7 +42,8 @@ function fake(mode) {
     await p.route(/googleapis|gstatic/, r => r.abort());
     await p.addInitScript(fake, mode); await p.goto(url); return p;
   };
-  const snap = (p, n) => shots && p.screenshot({ path: path.join(shots, n + ".png"), fullPage: true });
+  const pics = p => p.waitForFunction(() => [...document.querySelectorAll(".pic img")].every(i => { i.loading = "eager"; return i.complete && i.naturalWidth > 0; }), null, { timeout: 5000 });
+  const snap = async (p, n) => { await pics(p); return shots && p.screenshot({ path: path.join(shots, n + ".png"), fullPage: true }); };
   const fits = async (p, n) => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sideways scroll: " + n);
   const next = p => p.click("button[type=submit]");
   const fill = async p => {
@@ -82,7 +83,8 @@ function fake(mode) {
   await p.evaluate(() => { sessionStorage.stopAt = ""; }); await p.click("text=이어서 만들기"); await p.waitForSelector("td >> text=ADsP");
   assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web || x.q.includes('"months"')).length, 0, "only the missing part is made");
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
-  // majors to clips
+  // majors to clips, and a photograph for every field
+  for (const f of fs.readdirSync(path.join(__dirname, "video")).filter(f => f.endsWith(".mp4"))) assert(fs.existsSync(path.join(__dirname, "img", f.replace("mp4", "jpg"))), "photograph: " + f);
   p = await open("ok"); await p.click("text=Claude 계정으로 로그인");
   for (const [m, c] of [["조선해양공학과", "robot"], ["화학공학과", "lab"], ["전자공학과", "chip"], ["컴퓨터공학과", "code"], ["경영학과", "office"], ["간호학과", "care"], ["건축학과", "build"], ["시각디자인", "design"], ["국어국문학과", "library"], ["물리치료학과", "care"], ["체육학과", "library"]]) {
     await p.fill("#f-major", m); await p.waitForTimeout(450); assert.equal(await p.getAttribute("#clip figure", "data-clip"), c, m);

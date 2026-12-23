@@ -203,6 +203,9 @@ const nextDays = () => extend(async o => {
 });
 
 // ---------- pieces ----------
+// Photographs are scenery, so they carry no alt text; their authors are listed in the footer.
+const pic = (name, first) => h("div", { class: "pic", "data-slot": name }, h("img", { src: `img/${name}.jpg`, alt: "", decoding: "async", loading: first ? null : "lazy", fetchpriority: first ? "high" : null }));
+const banner = (name, ...kids) => h("header", { class: "banner" }, pic(name, true), h("div", { class: "over" }, kids));
 const btn = (t, fn, main) => h("button", { type: "button", class: main ? "btn main" : "btn", onclick: fn }, t);
 const head = (t, sub) => h("div", {}, h("h1", {}, t), sub && h("p", { class: "muted" }, sub));
 const none = t => h("p", { class: "muted" }, t);
@@ -221,18 +224,20 @@ const lanes = ds => h("ul", { class: "lanes" }, ds.map(d => h("li", {}, h("span"
 const V = {
   start() {
     const demo = [{ date: addDays(today(), 12), what: "일반기계기사 필기 접수" }, { date: addDays(today(), 40), what: "토익 재응시" }, { date: addDays(today(), 75), what: "하계 인턴 지원" }];
-    return h("section", { class: "start" },
-      h("div", { class: "stack" },
+    return h("div", {}, h("section", { class: "hero" }, pic("hero", true),
+      h("div", { class: "wrap over" },
         h("h1", {}, "내 전공으로 그 회사까지 가는 길"),
         h("p", {}, "전공과 가고 싶은 기업을 적으면 월별 계획부터 오늘 할 일까지 만들어 준다."),
-        cloud ? cloudLogin() : [h("button", { type: "button", class: "btn main", onclick: signIn, disabled: !booted }, booted ? "Claude 계정으로 로그인" : "계정 확인 중"),
+        cloud ? h("div", { class: "card stack login" }, cloudLogin()) : [h("button", { type: "button", class: "btn main", onclick: signIn, disabled: !booted }, booted ? "Claude 계정으로 로그인" : "계정 확인 중"),
         signErr
           ? h("p", { role: "alert" }, "로그인된 Claude 계정을 찾지 못했다. ", h("a", { href: "https://claude.ai/login" }, "Claude에 로그인"), "한 뒤 이 페이지를 새로 연다.")
-          : h("p", { class: "help" }, "비밀번호를 새로 만들지 않는다. 답변은 내 계정의 개인 공간에 저장되어 다른 방문자에게 보이지 않는다.")]),
-      h("div", { class: "sample" },
-        h("p", { class: "cap" }, "예시: 기계공학과 3학년, 자동차 회사 연구개발"),
+          : h("p", { class: "help" }, "비밀번호를 새로 만들지 않는다. 답변은 내 계정의 개인 공간에 저장되어 다른 방문자에게 보이지 않는다.")])),
+      h("section", { class: "wrap sample" },
+        h("h2", {}, "이런 로드맵이 나온다"), h("p", { class: "muted" }, "예시: 기계공학과 3학년, 자동차 회사 연구개발"),
         route([{ when: "겨울방학", label: "기사 필기와 토익" }, { when: "1학기", label: "설계 프로젝트" }, { when: "여름방학", label: "현장 인턴" }, { when: "2학기", label: "공채 지원" }]),
-        h("div", { class: "card", style: "margin-top:var(--space-md)" }, h("h2", {}, "다가오는 일정"), lanes(demo))));
+        h("div", { class: "card", style: "margin-top:var(--space-md)" }, h("h2", {}, "다가오는 일정"), lanes(demo))),
+      h("section", { class: "wrap fields" }, h("h2", {}, "전공마다 다른 길을 그린다"),
+        h("div", { class: "shots" }, ["port", "care", "build", "code"].map(k => h("figure", {}, pic(k), h("figcaption", {}, CLIPS.find(c => c[0] === k)[1]))))));
   },
   loading: () => h("div", { class: "stack", role: "status" }, h("p", { class: "muted" }, "저장된 로드맵을 불러오는 중"), h("div", { class: "skel" }), h("div", { class: "skel" })),
   failed: () => h("div", { class: "stack" }, head("저장된 내용을 불러오지 못했다", "이미 저장한 로드맵을 덮어쓰지 않도록 여기서 멈췄다. 인터넷 연결을 확인한다."),
@@ -279,11 +284,10 @@ const V = {
     const up = map.deadlines.filter(d => daysTo(d.date) >= 0), t = map.days.find(d => d.date === today());
     const next = map.days.filter(d => d.date > today());
     return h("div", { class: "stack" },
-      head(map.title || `${map.company} 로드맵`, map.summary),
+      banner(clipFor(map.major)[0], h("h1", {}, map.title || `${map.company} 로드맵`), h("p", {}, map.summary),
+        up.length > 0 && h("div", { class: "due" }, h("p", { class: "dday" }, dLabel(up[0].date)), h("p", {}, "다음 마감: ", up[0].what, up[0].est && " (추정)"))),
       h("section", { class: "now" },
-        h("div", { class: "stack" },
-          up.length > 0 && h("div", {}, h("p", {}, "다음 마감"), h("p", { class: "dday" }, dLabel(up[0].date)), h("p", {}, up[0].what, up[0].est && " (추정)")),
-          h("div", { class: "card" }, h("h2", {}, "오늘 할 일 ", h("span", { class: "date" }, dayName(today()))), t && t.tasks.length ? tasks(t) : none("오늘은 정해진 할 일이 없다."))),
+        h("div", { class: "card" }, h("h2", {}, "오늘 할 일 ", h("span", { class: "date" }, dayName(today()))), t && t.tasks.length ? tasks(t) : none("오늘은 정해진 할 일이 없다.")),
         h("div", { class: "card" }, h("h2", {}, "다가오는 일정"), up.length ? lanes(up.slice(0, 7)) : none("날짜가 확인된 일정이 없다. 체크리스트에서 공고부터 확인한다."),
           up.some(d => d.est) && h("p", { class: "help" }, "추정은 지난 일정으로 짐작한 날짜다. 공고에서 확인한다."))),
       map.stages.length > 0 && h("section", {}, h("h2", { style: "margin-bottom:var(--space-sm)" }, "입사까지 가는 단계"), route(map.stages)),
@@ -295,23 +299,23 @@ const V = {
   plan() {
     const ys = [...new Set(map.months.map(m => m.ym.slice(0, 4)))], cur = today().slice(0, 7);
     if (!ys.includes(year)) year = ys.includes(cur.slice(0, 4)) ? cur.slice(0, 4) : ys[0];
-    return h("div", { class: "stack" }, head("월별 계획"),
+    return h("div", { class: "stack" }, banner("plan", h("h1", {}, "월별 계획")),
       ys.length > 1 && h("div", { class: "tabs", style: "margin-left:0", role: "group", "aria-label": "연도" }, ys.map(y => h("button", { type: "button", class: "btn", "aria-pressed": String(y === year), style: y === year ? "background:var(--color-accent-soft)" : null, onclick: () => { year = y; render(); } }, y + "년"))),
       map.months.filter(m => m.ym.startsWith(year)).map(m => h("article", { class: m.ym === cur ? "card month on" : "card month" }, h("p", { class: "date" }, +m.ym.slice(5) + "월", m.ym === cur && " 지금"), h("div", {}, h("h2", {}, m.title), h("ul", {}, m.items.map(x => h("li", {}, x)))))));
   },
   rest: () => h("div", { class: "stack form" }, head("아직 만들지 않은 부분이다", "공부법, 자격증, 지원처, 자소서를 한 번에 만든다. 일정은 그대로 둔다."),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn main", disabled: !!job, onclick: restOfGuide }, job ? "만드는 중" : "이어서 만들기"), job && btn("그만두기", () => job?.ctl.abort())),
     jobErr && h("p", { role: "alert" }, jobErr)),
-  study: () => h("div", { class: "stack" }, head("공부법"),
+  study: () => h("div", { class: "stack" }, banner("study", h("h1", {}, "공부법")),
     map.exam.length > 0 && h("section", { class: "card" }, h("h2", {}, "평가 과목"), h("dl", {}, map.exam.flatMap(e => [h("dt", {}, e.name), h("dd", {}, e.note)]))),
     map.study.length ? h("div", { class: "two" }, map.study.map(s => h("section", { class: "card" }, h("h2", {}, s.title), h("ul", {}, s.items.map(x => h("li", {}, x)))))) : none("정리된 공부법이 없다.")),
-  cert: () => h("div", { class: "stack" }, head("자격증", "필요한 순서대로 적었다."),
+  cert: () => h("div", { class: "stack" }, banner("library", h("h1", {}, "자격증"), h("p", {}, "필요한 순서대로 적었다.")),
     map.certs.length ? h("div", { class: "card" }, h("table", {}, h("thead", {}, h("tr", {}, ["이름", "이유", "시기"].map(x => h("th", { scope: "col" }, x)))), h("tbody", {}, map.certs.map(c => h("tr", {}, h("td", {}, c.name), h("td", {}, c.why), h("td", {}, c.when)))))) : none("꼭 필요한 자격증을 찾지 못했다.")),
-  orgs: () => h("div", { class: "stack" }, head("지원처", "공고는 해마다 바뀐다. 지원 전에 원문을 확인한다."),
+  orgs: () => h("div", { class: "stack" }, banner("orgs", h("h1", {}, "지원처"), h("p", {}, "공고는 해마다 바뀐다. 지원 전에 원문을 확인한다.")),
     h("div", { class: "two" }, map.orgs.map(o => h("section", { class: "card" }, h("h2", {}, o.name), h("p", {}, o.fit),
       h("dl", {}, [["전형", o.process], ["시기", o.season], ["확인", o.check]].filter(x => x[1]).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)]))))),
     h("section", {}, h("h2", {}, "찾아본 자료"), map.sources.length ? h("ul", {}, map.sources.map(s => h("li", {}, h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.title)))) : none("웹에서 확인한 자료 없이 만들었다. 시기와 전형은 공고에서 꼭 확인한다."))),
-  essay: () => h("div", { class: "stack" }, head("자소서"),
+  essay: () => h("div", { class: "stack" }, banner("essay", h("h1", {}, "자소서")),
     map.essays.length ? map.essays.map(e => h("section", { class: "card" }, h("h2", {}, e.q), h("p", {}, e.use), h("ul", { style: "margin-top:var(--space-xs)" }, e.how.map(x => h("li", {}, x))))) : none("정리된 질문이 없다.")),
   check: () => h("div", { class: "stack" }, head("체크리스트", "직접 확인하고 준비할 것들이다."),
     map.checks.length ? h("ul", { class: "checks card" }, map.checks.map((c, i) => h("li", {}, check("k:" + i, c.what, c.when)))) : none("확인할 것이 없다.")),
@@ -395,6 +399,7 @@ function render(moved) {
   if (v !== "profile" && v !== "start" && v !== "loading" && v !== "failed") {
     if (job && !job.more) v = "working"; else if (!map) v = "empty";
   }
+  app.className = v === "start" ? "" : "wrap";   // the opening photograph runs edge to edge
   const tabs = $("tabs");
   tabs.hidden = !map || v === "failed" || v === "loading" || v === "start";
   tabs.replaceChildren(...TABS.map(([k, t]) => h("a", { href: "#" + k, "aria-current": k === v ? "page" : null }, t)));

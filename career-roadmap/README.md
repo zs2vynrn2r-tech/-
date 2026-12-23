@@ -49,3 +49,7 @@
 ## 시험
 
 `npm install` 뒤에 `npm test`. Playwright와 Chromium이 필요하다.
+
+## 사진
+
+`img/`의 사진은 Wikimedia Commons에서 받아 줄인 것이다. 작가와 라이선스는 화면 아래 "사진 출처"에 있다. 다른 사진으로 바꾸려면 같은 파일 이름으로 덮어쓰고 `index.html`의 출처 줄을 고친다.

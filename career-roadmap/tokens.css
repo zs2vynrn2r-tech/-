@@ -13,6 +13,8 @@
   --color-rule: oklch(90.5% 0.014 255);
   --color-accent: oklch(52% 0.2 260); --color-accent-deep: oklch(44% 0.18 261); --color-accent-soft: oklch(93% 0.042 255); --color-accent-ink: oklch(100% 0 0);
   --color-focus: oklch(52% 0.2 260);
+  --color-night: oklch(24% 0.06 262); --color-on-photo: oklch(99% 0.005 255); --color-on-photo-2: oklch(92% 0.02 255);
+  --color-scrim: oklch(20% 0.06 262 / 0.84); --color-scrim-flat: oklch(20% 0.06 262 / 0.62);
   --stage-1: oklch(95.5% 0.024 255); --stage-2: oklch(91% 0.048 255); --stage-3: oklch(85.5% 0.078 255);
   --light: oklch(100% 0 0);
   --font-display: "Schibsted Grotesk", "IBM Plex Sans KR", ui-sans-serif, sans-serif; --font-body: "Instrument Sans", "IBM Plex Sans KR", ui-sans-serif, sans-serif;
