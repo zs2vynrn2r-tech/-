@@ -65,6 +65,14 @@ main:focus { outline: none; }
 .shots .pic { position: relative; inset: auto; height: 320px; border-radius: var(--radius-card); }
 .shots figcaption { margin-top: var(--space-xs); font-weight: 500; }
 
+/* videos */
+.pick { max-width: 22rem; }
+.films { align-items: start; }
+.films > :only-child, .films > :has(.points) { grid-column: 1 / -1; }
+.films h2 { font-size: 1.2rem; }
+.points { list-style: none; padding: 0; margin-top: var(--space-sm); }
+.points li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--space-xs); padding-block: var(--space-2xs); }
+
 /* the picture at the head of each screen */
 .banner { min-height: 200px; border-radius: var(--radius-card); align-items: flex-end; }
 .banner .over { padding: var(--space-lg); max-width: 36rem; display: flex; flex-direction: column; gap: var(--space-xs); }

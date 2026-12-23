@@ -220,6 +220,29 @@ function check(key, text, when) {
 const tasks = d => h("ul", { class: "tasks" }, d.tasks.map((t, i) => h("li", {}, check(`d:${d.date}:${i}`, t.t), t.how.length > 0 && h("ul", { class: "how" }, t.how.map(x => h("li", {}, x))))));
 const lanes = ds => h("ul", { class: "lanes" }, ds.map(d => h("li", {}, h("span", { class: "date" }, dayName(d.date)), h("span", {}, d.what, d.est && " (추정)"), h("span", { class: "tag" }, dLabel(d.date)))));
 
+// ---------- videos ----------
+const stamp = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const film = v => {
+  const url = `https://www.youtube.com/watch?v=${v.id}`, out = (href, ...t) => h("a", { href, target: "_blank", rel: "noopener" }, t);
+  return h("article", { class: "card" }, h("h2", {}, out(url, v.title)), h("p", { class: "muted" }, `${v.ch}, ${v.len}`),
+    v.points ? [h("p", {}, v.who), h("ul", { class: "points" }, v.points.map(([s, t]) => h("li", {}, out(`${url}&t=${s}s`, stamp(s)), h("span", {}, t))))]
+      : h("p", { class: "help" }, "아직 요약하지 않은 영상이다. 제목과 채널을 보고 골랐다."));
+};
+// The person's own field and certificates come first in the list.
+function videos(mine = []) {
+  const box = h("div", { class: "two films" }), show = k => box.replaceChildren(...VIDEOS.find(t => t[0] === k)[3].map(film));
+  const group = (name, ts) => ts.length > 0 && h("optgroup", { label: name }, ts.map(t => h("option", { value: t[0] }, t[1])));
+  const rest = VIDEOS.filter(t => !mine.includes(t));
+  const pick = h("select", { id: "topic", onchange: e => show(e.target.value) }, group("내 로드맵", mine), group("전공", rest.filter(t => !t[2])), group("자격증과 시험", rest.filter(t => t[2])));
+  show(pick.value);
+  return [h("div", { class: "field pick" }, h("label", { for: "topic" }, "전공이나 자격증"), pick), box,
+    h("p", { class: "help" }, "요약은 영상 자막을 Claude가 읽고 정리했다. 영상을 만든 사람의 경험이니 시험 일정과 제도는 공식 공고에서 확인한다.")];
+}
+function myVideos() {
+  const words = [...(map.certs || []), ...(map.exam || [])].map(c => c.name).concat(map.deadlines.map(d => d.what)).join("\n");
+  return VIDEOS.filter(t => t[2] ? t[2].test(words) : t[0] === clipFor(map.major)[0]);
+}
+
 // ---------- screens ----------
 const V = {
   start() {
@@ -231,11 +254,12 @@ const V = {
         cloud ? h("div", { class: "card stack login" }, cloudLogin()) : [h("button", { type: "button", class: "btn main", onclick: signIn, disabled: !booted }, booted ? "Claude 계정으로 로그인" : "계정 확인 중"),
         signErr
           ? h("p", { role: "alert" }, "로그인된 Claude 계정을 찾지 못했다. ", h("a", { href: "https://claude.ai/login" }, "Claude에 로그인"), "한 뒤 이 페이지를 새로 연다.")
-          : h("p", { class: "help" }, "비밀번호를 새로 만들지 않는다. 답변은 내 계정의 개인 공간에 저장되어 다른 방문자에게 보이지 않는다.")])),
+          : h("p", { class: "help" }, "비밀번호를 새로 만들지 않는다. 답변은 내 계정이나 지금 쓰는 브라우저에만 저장되어 다른 방문자에게 보이지 않는다.")])),
       h("section", { class: "wrap sample" },
         h("h2", {}, "이런 로드맵이 나온다"), h("p", { class: "muted" }, "예시: 기계공학과 3학년, 자동차 회사 연구개발"),
         route([{ when: "겨울방학", label: "기사 필기와 토익" }, { when: "1학기", label: "설계 프로젝트" }, { when: "여름방학", label: "현장 인턴" }, { when: "2학기", label: "공채 지원" }]),
         h("div", { class: "card", style: "margin-top:var(--space-md)" }, h("h2", {}, "다가오는 일정"), lanes(demo))),
+      h("section", { class: "wrap fields stack" }, h("h2", {}, "전공과 자격증별 유튜브 영상"), videos()),
       h("section", { class: "wrap fields" }, h("h2", {}, "전공마다 다른 길을 그린다"),
         h("div", { class: "shots" }, ["port", "care", "build", "code"].map(k => h("figure", {}, pic(k), h("figcaption", {}, CLIPS.find(c => c[0] === k)[1]))))));
   },
@@ -315,12 +339,13 @@ const V = {
     h("div", { class: "two" }, map.orgs.map(o => h("section", { class: "card" }, h("h2", {}, o.name), h("p", {}, o.fit),
       h("dl", {}, [["전형", o.process], ["시기", o.season], ["확인", o.check]].filter(x => x[1]).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)]))))),
     h("section", {}, h("h2", {}, "찾아본 자료"), map.sources.length ? h("ul", {}, map.sources.map(s => h("li", {}, h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.title)))) : none("웹에서 확인한 자료 없이 만들었다. 시기와 전형은 공고에서 꼭 확인한다."))),
+  video: () => h("div", { class: "stack" }, banner("study", h("h1", {}, "영상"), h("p", {}, "내 전공과 자격증에 맞는 유튜브 영상을 골랐다.")), videos(myVideos())),
   essay: () => h("div", { class: "stack" }, banner("essay", h("h1", {}, "자소서")),
     map.essays.length ? map.essays.map(e => h("section", { class: "card" }, h("h2", {}, e.q), h("p", {}, e.use), h("ul", { style: "margin-top:var(--space-xs)" }, e.how.map(x => h("li", {}, x))))) : none("정리된 질문이 없다.")),
   check: () => h("div", { class: "stack" }, head("체크리스트", "직접 확인하고 준비할 것들이다."),
     map.checks.length ? h("ul", { class: "checks card" }, map.checks.map((c, i) => h("li", {}, check("k:" + i, c.what, c.when)))) : none("확인할 것이 없다.")),
 };
-const TABS = [["home", "홈"], ["plan", "월별 계획"], ["study", "공부법"], ["cert", "자격증"], ["orgs", "지원처"], ["essay", "자소서"], ["check", "체크리스트"], ["profile", "내 정보"]];
+const TABS = [["home", "홈"], ["plan", "월별 계획"], ["study", "공부법"], ["cert", "자격증"], ["video", "영상"], ["orgs", "지원처"], ["essay", "자소서"], ["check", "체크리스트"], ["profile", "내 정보"]];
 
 // ---------- form actions ----------
 function test(f) {

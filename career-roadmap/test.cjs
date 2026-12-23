@@ -1,5 +1,6 @@
 // Run: node test.cjs [screenshot folder]. Drives the whole site in Chromium with a stand-in for window.claude.
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
+require("./videos.js");
 const shots = process.argv[2];
 const type = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mp4": "video/mp4", ".jpg": "image/jpeg" };
 const srv = http.createServer((q, r) => {
@@ -64,7 +65,10 @@ function fake(mode) {
     assert(web.length === 1 && !web[0].q.includes("비밀동네") && !web[0].q.includes("대회"), "private answers must stay out of the web search prompt");
     await p.click(".check >> nth=0"); await p.waitForTimeout(50); await p.reload(); await p.waitForSelector(".dday");
     assert(await p.isChecked(".check input >> nth=0"), "a check survives a reload");
-    for (const t of ["plan", "study", "cert", "orgs", "essay", "check", "profile"]) { await p.click(`#tabs a[href="#${t}"]`); await p.waitForSelector(`#tabs a[href="#${t}"][aria-current]`); await snap(p, `${t}-${w}`); await fits(p, t); }
+    for (const t of ["plan", "study", "cert", "video", "orgs", "essay", "check", "profile"]) { await p.click(`#tabs a[href="#${t}"]`); await p.waitForSelector(`#tabs a[href="#${t}"][aria-current]`); await snap(p, `${t}-${w}`); await fits(p, t); }
+    await p.click('#tabs a[href="#video"]'); await p.waitForSelector("text=물류관리사 하나면");
+    assert.deepEqual(await p.locator('optgroup[label="내 로드맵"] option').allTextContents(), ["무역, 물류, 해운", "ADsP", "한국사능력검정"]);
+    await p.selectOption("#topic", "sqld"); await p.waitForSelector("text=아직 요약하지 않은"); assert.equal(await p.locator(".films article").count(), 1);
     await p.click('#tabs a[href="#orgs"]'); await p.waitForSelector('#tabs a[href="#orgs"][aria-current]');
     assert.equal(await p.locator("main a").count(), 1); assert(!await p.evaluate(() => window.hacked), "markup in results must stay text");
     await p.click('#tabs a[href="#profile"]'); await p.waitForSelector("#f-major"); assert.equal(await p.inputValue("#f-major"), "무역학부");
@@ -83,6 +87,10 @@ function fake(mode) {
   await p.evaluate(() => { sessionStorage.stopAt = ""; }); await p.click("text=이어서 만들기"); await p.waitForSelector("td >> text=ADsP");
   assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web || x.q.includes('"months"')).length, 0, "only the missing part is made");
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
+  for (const [k, n, , vs] of VIDEOS) for (const v of vs) {
+    const [m, s] = v.len.split(":").map(Number); assert(n && /^[\w-]{11}$/.test(v.id) && v.title && v.ch, k);
+    if (v.points) assert(v.who && v.points.every(([t, x], i, a) => t < m * 60 + s && x && (!i || t > a[i - 1][0])), "summary: " + v.id);
+  }
   // majors to clips, and a photograph for every field
   for (const f of fs.readdirSync(path.join(__dirname, "video")).filter(f => f.endsWith(".mp4"))) assert(fs.existsSync(path.join(__dirname, "img", f.replace("mp4", "jpg"))), "photograph: " + f);
   p = await open("ok"); await p.click("text=Claude 계정으로 로그인");
