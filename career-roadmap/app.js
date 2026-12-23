@@ -106,7 +106,7 @@ const ask = (kind, body, o) => sample.run ? sample.run(kind, body, o) : sample.j
 const ERR = {
   not_granted: "Claude 사용을 허용해야 로드맵을 만들 수 있다. 페이지를 새로 열고 다시 시도한 뒤 허용을 누른다.",
   sampling_disabled: "이 계정에서는 Claude를 쓸 수 없어서 로드맵을 만들지 못한다.",
-  rate_limited: "Claude 사용 한도에 걸렸다. 잠시 뒤에 다시 시도한다.",
+  rate_limited: "Claude 사용 한도에 걸렸다. 한도가 다시 차면 이어서 만든다. 무료 계정은 보통 5시간마다 찬다. 끝난 단계는 다시 하지 않는다.",
   session_expired: "로그인이 풀렸다. Claude에 다시 로그인한 뒤 시도한다.",
   refused: "이 내용으로는 만들 수 없었다. 답변을 고친 뒤 다시 시도한다.",
   invalid_json: "답이 중간에 끊겼다. 다시 시도한다.",
@@ -114,62 +114,93 @@ const ERR = {
 };
 const errText = e => e?.text || ERR[e?.code] || "만드는 중에 연결이 끊겼다. 다시 시도한다.";
 
+// Search results wait in this browser until the roadmap is whole, so a build cut off by a usage limit does not search again.
+// The own site's server keeps its own copy for the day.
+async function findFacts(p, now, o) {
+  const key = JSON.stringify(p);
+  if (!cloud) try {
+    const l = JSON.parse(localStorage.getItem(lkey("facts")));
+    if (l?.key === key && l.day >= addDays(now, -7)) return l.facts;
+  } catch {}
+  const facts = cleanFacts(await ask("facts", { p, now }, o));
+  if (!cloud && facts.length) try { localStorage.setItem(lkey("facts"), JSON.stringify({ key, day: now, facts })); } catch {}
+  return facts;
+}
+const canSearch = async () => !!(await sample.limits().catch(() => null))?.webSearch;
+// These would stop the next step too; any other search failure just means a roadmap without sources.
+const STOP = ["cancelled", "not_granted", "sampling_disabled", "session_expired", "rate_limited", "limit"];
+async function addGuide(p, facts, now, o) {
+  const guide = cleanGuide(await ask("guide", { p, facts, now }, o));
+  if (!guide.orgs.length) throw { code: "empty" };
+  Object.assign(map, guide);
+  save("roadmap", map);
+  try { localStorage.removeItem(lkey("facts")); } catch {}
+}
 async function build() {
   if (job) return;
   const p = profile, now = today(), ctl = new AbortController(), o = { signal: ctl.signal };
-  jobErr = "";
+  jobErr = ""; say("");
   job = { ctl, rows: [["채용 정보 찾기", "진행 중"], ["일정 짜기", "대기"], ["공부법과 지원처 정리", "대기"]] };
   const mark = (i, t) => {   // patch the row, so the clip on this screen keeps playing
-    if (!job) return;
     job.rows[i][1] = t;
     const cell = document.querySelectorAll(".jobs li span:last-child")[i];
     if (cell) { cell.textContent = t; cell.className = t === "진행 중" ? "run" : "muted"; }
   };
   go("home");
+  let planned = false;
   try {
     if (!sample) throw { code: "sampling_disabled" };
     let facts = [];
-    const lim = await sample.limits().catch(() => null);
-    if (lim?.webSearch) {
-      try { facts = cleanFacts(await ask("facts", { p, now }, o)); mark(0, facts.length ? "끝" : "찾은 자료 없음"); }
-      catch (e) { if (["cancelled", "not_granted", "sampling_disabled", "session_expired", "rate_limited", "limit"].includes(e?.code)) throw e; mark(0, "찾지 못함"); }
+    if (await canSearch()) {
+      try { facts = await findFacts(p, now, o); mark(0, facts.length ? "끝" : "찾은 자료 없음"); }
+      catch (e) { if (STOP.includes(e?.code)) throw e; mark(0, "찾지 못함"); }
     } else mark(0, "검색을 쓸 수 없음");
-    mark(1, "진행 중"); mark(2, "진행 중");
-    const [plan, guide] = await Promise.all([
-      ask("plan", { p, facts, now }, o).then(cleanPlan).then(x => (mark(1, "끝"), x)),
-      ask("guide", { p, facts, now }, o).then(cleanGuide).then(x => (mark(2, "끝"), x)),
-    ]);
-    if (!plan.months.length || !plan.days.length || !guide.orgs.length) throw { code: "empty" };
-    map = { id: String(Date.now()), made: today(), major: p.major, company: p.company, ...plan, ...guide,
+    // One step at a time, each saved when it is done: a limit in the last step still leaves a usable roadmap.
+    mark(1, "진행 중");
+    const plan = cleanPlan(await ask("plan", { p, facts, now }, o));
+    if (!plan.months.length || !plan.days.length) throw { code: "empty" };
+    map = { id: String(Date.now()), made: now, major: p.major, company: p.company, ...plan,
       sources: facts.filter(f => f.url).map(f => ({ title: f.title || f.org || f.url, url: f.url })) };
-    done = {}; year = null;
+    done = {}; year = null; planned = true;
     save("roadmap", map); save("checks", { rid: map.id, done });
+    mark(1, "끝"); mark(2, "진행 중");
+    await addGuide(p, facts, now, o);
   } catch (e) {
     ctl.abort();
-    jobErr = e?.code === "cancelled" ? "만들기를 멈췄다. 답변은 저장되어 있다." : errText(e);
-    if (map) say(jobErr);
+    jobErr = e?.code === "cancelled" ? "만들기를 멈췄다. 끝난 단계는 저장되어 있다." : errText(e);
+    if (planned) jobErr = "일정까지 만들었다. 공부법, 자격증, 지원처, 자소서는 그 탭에서 이어서 만든다. " + jobErr;
+    if (map) { say(jobErr); jobErr = ""; }
   }
   job = null;
   render();
 }
-// The daily plan covers two weeks at a time; this writes the next two.
-async function nextDays() {
+// Work on a roadmap that is already on screen.
+async function extend(fn) {
   if (job) return;
-  const last = map.days.at(-1)?.date, from = last && last >= today() ? addDays(last, 1) : today();
   const ctl = new AbortController();
-  jobErr = ""; job = { ctl, more: true }; render();
-  const left = map.days.flatMap(d => d.tasks.filter((_, i) => !done[`d:${d.date}:${i}`]).map(t => t.t)).slice(-12);
+  jobErr = ""; say(""); job = { ctl, more: true }; render();
   try {
     if (!sample) throw { code: "sampling_disabled" };
-    const days = cleanDays(O(await ask("days", { p: profile, now: today(), map: { months: map.months, deadlines: map.deadlines }, left, from }, { signal: ctl.signal })).days)
-      .filter(d => d.date >= from);
-    if (!days.length) throw { code: "empty" };
-    map.days = [...map.days.filter(d => d.date >= addDays(today(), -14)), ...days];
-    save("roadmap", map);
+    await fn({ signal: ctl.signal });
   } catch (e) { jobErr = e?.code === "cancelled" ? "" : errText(e); }
   job = null;
   render();
 }
+const restOfGuide = () => extend(async o => {
+  let facts = [];
+  if (await canSearch()) try { facts = await findFacts(profile, today(), o); } catch (e) { if (STOP.includes(e?.code)) throw e; }
+  await addGuide(profile, facts, today(), o);
+});
+// The daily plan covers a week at a time; this writes the next one.
+const nextDays = () => extend(async o => {
+  const last = map.days.at(-1)?.date, from = last && last >= today() ? addDays(last, 1) : today();
+  const left = map.days.flatMap(d => d.tasks.filter((_, i) => !done[`d:${d.date}:${i}`]).map(t => t.t)).slice(-12);
+  const days = cleanDays(O(await ask("days", { p: profile, now: today(), map: { months: map.months, deadlines: map.deadlines }, left, from }, o)).days)
+    .filter(d => d.date >= from);
+  if (!days.length) throw { code: "empty" };
+  map.days = [...map.days.filter(d => d.date >= addDays(today(), -14)), ...days];
+  save("roadmap", map);
+});
 
 // ---------- pieces ----------
 const btn = (t, fn, main) => h("button", { type: "button", class: main ? "btn main" : "btn", onclick: fn }, t);
@@ -258,7 +289,7 @@ const V = {
       map.stages.length > 0 && h("section", {}, h("h2", { style: "margin-bottom:var(--space-sm)" }, "입사까지 가는 단계"), route(map.stages)),
       h("section", { class: "card" }, h("h2", {}, "앞으로 할 일"),
         next.length ? h("ul", { class: "days" }, next.map(d => h("li", {}, h("span", { class: "date" }, dayName(d.date)), d.tasks.length ? tasks(d) : none("쉰다")))) : none("하루 계획이 끝났다."),
-        next.length < 5 && h("div", { class: "row", style: "margin-top:var(--space-md)" }, h("button", { type: "button", class: "btn main", disabled: !!job, onclick: nextDays }, job ? "다음 2주를 만드는 중" : "다음 2주 계획 만들기"), job && btn("그만두기", () => job?.ctl.abort())),
+        next.length < 3 && h("div", { class: "row", style: "margin-top:var(--space-md)" }, h("button", { type: "button", class: "btn main", disabled: !!job, onclick: nextDays }, job ? "다음 1주를 만드는 중" : "다음 1주 계획 만들기"), job && btn("그만두기", () => job?.ctl.abort())),
         jobErr && h("p", { role: "alert" }, jobErr)));
   },
   plan() {
@@ -268,6 +299,9 @@ const V = {
       ys.length > 1 && h("div", { class: "tabs", style: "margin-left:0", role: "group", "aria-label": "연도" }, ys.map(y => h("button", { type: "button", class: "btn", "aria-pressed": String(y === year), style: y === year ? "background:var(--color-accent-soft)" : null, onclick: () => { year = y; render(); } }, y + "년"))),
       map.months.filter(m => m.ym.startsWith(year)).map(m => h("article", { class: m.ym === cur ? "card month on" : "card month" }, h("p", { class: "date" }, +m.ym.slice(5) + "월", m.ym === cur && " 지금"), h("div", {}, h("h2", {}, m.title), h("ul", {}, m.items.map(x => h("li", {}, x)))))));
   },
+  rest: () => h("div", { class: "stack form" }, head("아직 만들지 않은 부분이다", "공부법, 자격증, 지원처, 자소서를 한 번에 만든다. 일정은 그대로 둔다."),
+    h("div", { class: "row" }, h("button", { type: "button", class: "btn main", disabled: !!job, onclick: restOfGuide }, job ? "만드는 중" : "이어서 만들기"), job && btn("그만두기", () => job?.ctl.abort())),
+    jobErr && h("p", { role: "alert" }, jobErr)),
   study: () => h("div", { class: "stack" }, head("공부법"),
     map.exam.length > 0 && h("section", { class: "card" }, h("h2", {}, "평가 과목"), h("dl", {}, map.exam.flatMap(e => [h("dt", {}, e.name), h("dd", {}, e.note)]))),
     map.study.length ? h("div", { class: "two" }, map.study.map(s => h("section", { class: "card" }, h("h2", {}, s.title), h("ul", {}, s.items.map(x => h("li", {}, x)))))) : none("정리된 공부법이 없다.")),
@@ -309,7 +343,7 @@ async function wipe() {
     await Promise.all(Object.values(queue));
     if (cloud) { await sample.run("leave", {}); await cloud.signOut(); uid = null; }
     else if (!localOnly) await Promise.all(["profile", "roadmap", "checks"].map(k => ref(k).delete()));
-    for (const k of ["profile", "roadmap", "checks"]) try { localStorage.removeItem(lkey(k)); } catch {}
+    for (const k of ["profile", "roadmap", "checks", "facts"]) try { localStorage.removeItem(lkey(k)); } catch {}
   } catch { return say("지우지 못했다. 인터넷 연결을 확인하고 다시 시도한다."); }
   profile = map = null; done = {}; draft = {}; step = 0; armed = ""; signed = false; say("");
   go("home");
@@ -364,7 +398,7 @@ function render(moved) {
   const tabs = $("tabs");
   tabs.hidden = !map || v === "failed" || v === "loading" || v === "start";
   tabs.replaceChildren(...TABS.map(([k, t]) => h("a", { href: "#" + k, "aria-current": k === v ? "page" : null }, t)));
-  app.replaceChildren(V[v]());
+  app.replaceChildren(V[!map?.orgs && ["study", "cert", "orgs", "essay"].includes(v) ? "rest" : v]());
   if (moved) {
     scrollTo(0, 0); app.focus({ preventScroll: true });
     const on = tabs.querySelector("[aria-current]");

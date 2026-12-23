@@ -64,7 +64,8 @@ const RULES = `너는 한국 취업 준비를 돕는 진로 상담가다. 짧고
 - 채용 날짜, 시험 날짜, 경쟁률, 배점, 인원은 <조사>나 <답변>에 있는 것만 쓴다. 없으면 지어내지 말고 "공고에서 확인"이라고 쓴다.
 - 이미 가진 자격증과 성적은 다시 따라고 하지 않는다. 이미 정해진 일정과 병역을 계획에 반영한다.
 - 주당 공부 시간을 넘기지 않는다. 쉬는 날을 둔다.
-- 할 일은 바로 시작할 수 있게 구체적으로 쓴다.`;
+- 할 일은 바로 시작할 수 있게 구체적으로 쓴다.
+- 항목마다 한 문장, 50자 이하로 쓴다. JSON은 줄바꿈과 들여쓰기 없이 한 줄로 쓴다.`;
 const answers = p => FIELDS.filter(f => p[f.k]).map(f => `${f.label}: ${p[f.k]}`).join("\n");
 const DAYS_SHAPE = `"days":[{"date":"YYYY-MM-DD","tasks":[{"t":"할 일과 걸리는 시간","how":["구체적인 방법 한 줄"]}]}]`;
 
@@ -74,9 +75,10 @@ const factsPrompt = ({ p, now }) => `한국 채용 정보를 웹에서 찾아라
 전공: ${p.major}
 직무: ${p.role || "전공에 맞는 신입 직무"}
 오늘: ${now}
-찾을 것: 기업별 최근 신입 공채와 인턴의 접수 시기, 전형 순서, 필기 과목과 구성, 지원 자격과 가점 자격증, 자소서 문항, 그리고 자주 요구되는 자격증 시험의 다음 접수일과 시험일.
-공식 채용 페이지와 공고 원문을 먼저 쓴다. 직접 확인한 것만 적고, 연도를 꼭 적는다. 기업마다 5개 이하, 모두 16개 이하.
-JSON만 답한다: {"facts":[{"org":"기업이나 시험 이름","text":"확인한 내용 한두 문장","title":"출처 제목","url":"https://..."}]}`;
+찾을 것: 첫 번째 기업의 최근 신입 공채 접수 시기, 전형 순서, 필기 과목, 가점 자격증. 그다음 가장 필요한 자격증 시험의 다음 접수일과 시험일. 나머지 기업은 접수 시기만.
+검색은 4번 이하로 끝낸다. 못 찾은 것은 더 찾지 말고 뺀다.
+공식 채용 페이지와 공고 원문을 먼저 쓴다. 직접 확인한 것만 적고, 연도를 꼭 적는다. 모두 8개 이하.
+JSON만 답한다: {"facts":[{"org":"기업이나 시험 이름","text":"확인한 내용 한 문장","title":"출처 제목","url":"https://..."}]}`;
 const context = (p, facts, now) => `${RULES}
 오늘은 ${now}이다.
 <답변>
@@ -94,7 +96,7 @@ const planPrompt = ({ p, facts, now }) => `${context(p, facts, now)}
 ${DAYS_SHAPE},
 "deadlines":[{"date":"YYYY-MM-DD","what":"시험이나 접수 이름","est":true}],
 "checks":[{"when":"언제까지","what":"직접 확인하거나 준비할 것"}]}
-stages는 꼭 4개, 지금부터 입사까지. months는 이번 달부터 목표 시기까지, 가까운 6개월은 매달, 그 뒤는 중요한 달만 모두 16개 이하, 항목은 달마다 2~4개. days는 ${now}부터 14일을 하루도 빠짐없이, 하루 할 일 1~3개, 방법은 1~3줄. deadlines는 날짜를 아는 것만 넣고, <조사>나 <답변>에서 확정된 날짜면 est를 false, 지난해 일정으로 짐작했으면 true. checks는 8개 이하.`;
+stages는 꼭 4개, 지금부터 입사까지. months는 이번 달부터 목표 시기까지, 가까운 3개월은 매달, 그 뒤는 중요한 달만 모두 8개 이하, 항목은 달마다 2~3개. days는 ${now}부터 7일을 하루도 빠짐없이, 하루 할 일 1~2개, 방법은 1~2줄. deadlines는 6개 이하. deadlines는 날짜를 아는 것만 넣고, <조사>나 <답변>에서 확정된 날짜면 est를 false, 지난해 일정으로 짐작했으면 true. checks는 5개 이하.`;
 const guidePrompt = ({ p, facts, now }) => `${context(p, facts, now)}
 
 이 사람의 준비 안내를 만든다. JSON만 답한다:
@@ -103,7 +105,7 @@ const guidePrompt = ({ p, facts, now }) => `${context(p, facts, now)}
 "certs":[{"name":"자격증이나 어학","why":"이 목표에 필요한 이유","when":"딸 시기"}],
 "orgs":[{"name":"기관","fit":"이 전공과 맞는 점","process":"전형 순서","season":"접수 시기와 근거 연도","check":"공고에서 확인할 것"}],
 "essays":[{"q":"예상 자소서 질문","use":"답변에 적힌 경험 중 쓸 것. 없으면 앞으로 만들 경험","how":["쓰는 방법"]}]}
-certs는 필요한 순서로 6개 이하. orgs는 적어 준 기업을 먼저 쓰고, 비슷한 곳을 더해 모두 6개 이하. study와 essays는 각 4개 이하.`;
+exam은 4개 이하. certs는 필요한 순서로 4개 이하. orgs는 적어 준 기업을 먼저 쓰고, 비슷한 곳을 더해 모두 4개 이하. study와 essays는 각 3개 이하, 방법은 2~3줄.`;
 
 const daysPrompt = ({ p, map, left, from, now }) => `${context(p, [], now)}
 <월별계획>
@@ -116,7 +118,7 @@ ${map.deadlines.map(d => `${d.date} ${d.what}${d.est ? " (추정)" : ""}`).join(
 ${left.join("\n") || "없음"}
 </못한일>
 
-${from}부터 14일의 하루 계획을 하루도 빠짐없이 만든다. 못한 일 중 아직 필요한 것을 먼저 넣는다. 하루 할 일 1~3개, 방법은 1~3줄. JSON만 답한다: {${DAYS_SHAPE}}`;
+${from}부터 7일의 하루 계획을 하루도 빠짐없이 만든다. 못한 일 중 아직 필요한 것을 먼저 넣는다. 하루 할 일 1~2개, 방법은 1~2줄. JSON만 답한다: {${DAYS_SHAPE}}`;
 const cleanProfile = x => Object.fromEntries(FIELDS.map(f => [f.k, S(O(x)[f.k], f.long ? 1500 : 120)]));
 
 globalThis.Roadmap = { iso, parse, addDays, today, isDay, STEPS, FIELDS, S, A, L, O, cleanProfile, cleanDays, cleanPlan, cleanGuide, cleanFacts,

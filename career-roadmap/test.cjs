@@ -19,7 +19,7 @@ function fake(mode) {
   sample.json = async (q, o) => {
     prompts.push({ q, web: !!o.webSearch });
     await new Promise(r => setTimeout(r, 300));
-    if (mode === "ratelimit") throw { code: "rate_limited" };
+    if (mode === "ratelimit" || (sessionStorage.stopAt && q.includes(sessionStorage.stopAt))) throw { code: "rate_limited" };
     if (o.webSearch) return { facts: [{ org: "한국해양진흥공사", text: "하반기 공채가 9월에 열렸다", title: "채용 공고 <img src=x onerror=window.hacked=1>", url: "https://example.com/a" }, { org: "나쁜 링크", text: "x", title: "x", url: "javascript:alert(1)" }] };
     if (q.includes('"months"')) return { title: "해진공 합격 로드맵", summary: "경제 전공 필기를 먼저 끝내고, 해운 경험을 자소서에 쌓는다.",
       stages: [["2027년 겨울", "ADsP와 한능검"], ["2027년 상반기", "미시경제 1회독"], ["2028년", "인턴과 토익"], ["2029년 하반기", "공채 지원"]].map(([when, label]) => ({ when, label })),
@@ -74,6 +74,14 @@ function fake(mode) {
   p = await open("offline"); await p.waitForSelector("text=불러오지 못했다"); await snap(p, "offline");
   p = await open("ratelimit"); await fill(p); await p.waitForSelector("text=사용 한도"); await snap(p, "ratelimit");
   p = await open("readonly"); await fill(p); await p.waitForSelector(".dday"); assert(await p.isVisible("text=브라우저에만 저장")); await p.reload(); await p.waitForSelector(".dday");
+  // a usage limit half way: what is finished stays, and the next try starts after it
+  p = await open("ok"); await p.evaluate(() => { sessionStorage.stopAt = '"months"'; }); await fill(p); await p.waitForSelector("text=아직 로드맵이 없다"); await p.waitForSelector("text=사용 한도");
+  await p.evaluate(() => { sessionStorage.stopAt = '"exam"'; }); await p.reload(); await p.click("text=로드맵 만들기"); await p.waitForSelector(".dday"); await p.waitForSelector("text=일정까지 만들었다"); await snap(p, "half");
+  assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web).length, 0, "the search is not repeated");
+  await p.reload(); await p.waitForSelector(".dday"); await p.click('#tabs a[href="#cert"]'); await p.click("text=이어서 만들기"); await p.waitForSelector("text=사용 한도"); await snap(p, "rest");
+  await p.evaluate(() => { sessionStorage.stopAt = ""; }); await p.click("text=이어서 만들기"); await p.waitForSelector("td >> text=ADsP");
+  assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web || x.q.includes('"months"')).length, 0, "only the missing part is made");
+  assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
   // majors to clips
   p = await open("ok"); await p.click("text=Claude 계정으로 로그인");
   for (const [m, c] of [["조선해양공학과", "robot"], ["화학공학과", "lab"], ["전자공학과", "chip"], ["컴퓨터공학과", "code"], ["경영학과", "office"], ["간호학과", "care"], ["건축학과", "build"], ["시각디자인", "design"], ["국어국문학과", "library"], ["물리치료학과", "care"], ["체육학과", "library"]]) {

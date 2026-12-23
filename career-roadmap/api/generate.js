@@ -20,7 +20,7 @@ async function askClaude(prompt, search, signal) {
       max_tokens: 32000,
       output_config: { effort: search ? "low" : "medium" },
       betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      ...(search && { tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 8 }] }),
+      ...(search && { tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }] }),
       ...(container && { container }),
       messages,
     }, { signal }).finalMessage();
