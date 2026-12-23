@@ -64,7 +64,7 @@ main:focus { outline: none; }
 .check { display: flex; gap: var(--space-sm); align-items: flex-start; padding: var(--space-xs) 0; cursor: pointer; min-height: 44px; }
 .check input { width: 22px; height: 22px; margin: 3px 0 0; flex: none; accent-color: var(--color-accent); }
 .check:hover span { color: var(--color-accent-deep); }
-.check input:checked + span { color: var(--color-muted); text-decoration: line-through; }
+.check input:not(#agree):checked + span { color: var(--color-muted); text-decoration: line-through; }
 .checks li { border-top: var(--rule-hair) solid var(--color-rule); }
 .checks .date { display: block; font-size: 0.95rem; color: var(--color-accent-deep); }
 .how { padding: 0 0 var(--space-xs) calc(34px + 1em); color: var(--color-muted); font-size: 0.98rem; }
@@ -127,3 +127,8 @@ td:first-child { font-weight: 600; }
 .clip video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-paper-3); }
 .clip figcaption { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + 3px); font-weight: 500; }
 .clip figcaption .muted { font-weight: 400; font-size: 0.95rem; display: block; }
+
+/* own site: sign-in form and footer */
+.login { gap: var(--space-sm); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); padding-block: var(--space-lg); }
+.foot[hidden] { display: none; }
