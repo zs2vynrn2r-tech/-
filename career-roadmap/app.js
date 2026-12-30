@@ -57,7 +57,7 @@ function showClip() {
 // ---------- state ----------
 let sample = null, db = null, uid = null, ready = null;
 let profile = null, map = null, done = {}, draft = {}, step = 0, year = null;
-let job = null, jobErr = "", armed = "";   // job: {ctl, rows}
+let job = null, jobErr = "", hideDone = false;   // job: {ctl, rows}
 let loadErr = false, booted = false, signErr = false;
 
 // ---------- saving: the person's own private documents, or this browser when the account cannot write ----------
@@ -136,6 +136,7 @@ async function addGuide(p, facts, now, o) {
   save("roadmap", map);
   try { localStorage.removeItem(lkey("facts")); } catch {}
 }
+const finished = () => job.rows.filter(r => !["대기", "진행 중"].includes(r[1])).length;
 async function build() {
   if (job) return;
   const p = profile, now = today(), ctl = new AbortController(), o = { signal: ctl.signal };
@@ -144,7 +145,7 @@ async function build() {
   const mark = (i, t) => {   // patch the row, so the clip on this screen keeps playing
     job.rows[i][1] = t;
     const cell = document.querySelectorAll(".jobs li span:last-child")[i];
-    if (cell) { cell.textContent = t; cell.className = t === "진행 중" ? "run" : "muted"; }
+    if (cell) { cell.textContent = t; cell.className = t === "진행 중" ? "run" : "muted"; $("bar").value = finished(); }
   };
   go("home");
   let planned = false;
@@ -215,10 +216,16 @@ function check(key, text, when) {
     h("input", { type: "checkbox", id: "c-" + key.replace(/\W/g, "-"), checked: !!done[key], onchange: e => {
       if (e.target.checked) done[key] = true; else delete done[key];
       save("checks", { rid: map.id, done });
+      $("tally")?.replaceWith(tally());
     } }), h("span", {}, when && h("span", { class: "date" }, when), text));
 }
 const tasks = d => h("ul", { class: "tasks" }, d.tasks.map((t, i) => h("li", {}, check(`d:${d.date}:${i}`, t.t), t.how.length > 0 && h("ul", { class: "how" }, t.how.map(x => h("li", {}, x))))));
-const lanes = ds => h("ul", { class: "lanes" }, ds.map(d => h("li", {}, h("span", { class: "date" }, dayName(d.date)), h("span", {}, d.what, d.est && " (추정)"), h("span", { class: "tag" }, dLabel(d.date)))));
+function tally() {
+  const all = map.days.flatMap(d => d.tasks.map((_, i) => `d:${d.date}:${i}`)), n = all.filter(k => done[k]).length;
+  return h("label", { id: "tally", class: "progress" }, `하루 할 일 ${all.length}개 중 ${n}개를 끝냈다`, h("progress", { max: all.length || 1, value: n }));
+}
+const badge = est => h("span", { class: est ? "badge warn" : "badge" }, est ? "추정" : "확정");
+const lanes = ds => h("ul", { class: "lanes" }, ds.map(d => h("li", {}, h("span", { class: "date" }, dayName(d.date)), h("span", {}, d.what, " ", d.est != null && badge(d.est)), h("span", { class: "tag" }, dLabel(d.date)))));
 
 // ---------- videos ----------
 const stamp = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -290,14 +297,16 @@ const V = {
         step > 0 && btn("이전", () => { step--; render(true); }),
         h("button", { type: "submit", class: "btn main", disabled: !!job }, last ? (map ? "로드맵 다시 만들기" : "로드맵 만들기") : "다음")),
       profile && h("div", { class: "row" },
-        armed === "wipe"
-          ? [h("p", {}, `답변, 로드맵, 체크 표시${cloud ? ", 로그인 계정" : ""}를 모두 지운다. 되돌릴 수 없다.`), btn("모두 지우기", wipe), btn("그대로 두기", () => { armed = ""; render(); })]
-          : btn("내 정보 모두 지우기", () => { armed = "wipe"; render(); })));
+        btn("내 정보 모두 지우기", () => $("wipe").showModal()),
+        h("dialog", { id: "wipe", class: "modal", "aria-labelledby": "wipe-t" }, h("h2", { id: "wipe-t" }, "모두 지울까요?"),
+          h("p", {}, `답변, 로드맵, 체크 표시${cloud ? ", 로그인 계정" : ""}를 모두 지운다. 되돌릴 수 없다.`),
+          h("div", { class: "row" }, btn("그대로 두기", () => $("wipe").close()), btn("모두 지우기", () => { $("wipe").close(); wipe(); })))));
   },
 
   working: () => h("div", { class: "stack form", role: "status" },
     head("로드맵을 만들고 있다", `${profile.major}에서 ${profile.company}까지. 몇 분 걸리니 이 창을 열어 둔다.`),
     clip(profile.major),
+    h("progress", { id: "bar", max: job.rows.length, value: finished(), "aria-label": "만들기 진행" }),
     h("ul", { class: "jobs card" }, job.rows.map(([a, b]) => h("li", {}, h("span", {}, a), h("span", { class: b === "진행 중" ? "run" : "muted" }, b)))),
     h("div", { class: "row" }, btn("그만두기", () => job?.ctl.abort()))),
 
@@ -307,9 +316,11 @@ const V = {
   home() {
     const up = map.deadlines.filter(d => daysTo(d.date) >= 0), t = map.days.find(d => d.date === today());
     const next = map.days.filter(d => d.date > today());
-    return h("div", { class: "stack" },
+    return h("div", { class: hideDone ? "stack hide-done" : "stack" },
       banner(clipFor(map.major)[0], h("h1", {}, map.title || `${map.company} 로드맵`), h("p", {}, map.summary),
-        up.length > 0 && h("div", { class: "due" }, h("p", { class: "dday" }, dLabel(up[0].date)), h("p", {}, "다음 마감: ", up[0].what, up[0].est && " (추정)"))),
+        up.length > 0 && h("div", { class: "due" }, h("p", { class: "dday" }, dLabel(up[0].date)), h("p", {}, "다음 마감: ", up[0].what, " ", badge(up[0].est)))),
+      h("div", { class: "row bar" }, tally(),
+        h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", checked: hideDone, onchange: e => { hideDone = e.target.checked; e.target.closest(".stack").classList.toggle("hide-done", hideDone); } }), "끝낸 일 숨기기")),
       h("section", { class: "now" },
         h("div", { class: "card" }, h("h2", {}, "오늘 할 일 ", h("span", { class: "date" }, dayName(today()))), t && t.tasks.length ? tasks(t) : none("오늘은 정해진 할 일이 없다.")),
         h("div", { class: "card" }, h("h2", {}, "다가오는 일정"), up.length ? lanes(up.slice(0, 7)) : none("날짜가 확인된 일정이 없다. 체크리스트에서 공고부터 확인한다."),
@@ -325,7 +336,8 @@ const V = {
     if (!ys.includes(year)) year = ys.includes(cur.slice(0, 4)) ? cur.slice(0, 4) : ys[0];
     return h("div", { class: "stack" }, banner("plan", h("h1", {}, "월별 계획")),
       ys.length > 1 && h("div", { class: "tabs", style: "margin-left:0", role: "group", "aria-label": "연도" }, ys.map(y => h("button", { type: "button", class: "btn", "aria-pressed": String(y === year), style: y === year ? "background:var(--color-accent-soft)" : null, onclick: () => { year = y; render(); } }, y + "년"))),
-      map.months.filter(m => m.ym.startsWith(year)).map(m => h("article", { class: m.ym === cur ? "card month on" : "card month" }, h("p", { class: "date" }, +m.ym.slice(5) + "월", m.ym === cur && " 지금"), h("div", {}, h("h2", {}, m.title), h("ul", {}, m.items.map(x => h("li", {}, x)))))));
+      map.months.filter(m => m.ym.startsWith(year)).map((m, i, all) => h("details", { class: m.ym === cur ? "card month on" : "card month", open: m.ym === cur || m === all.find(x => x.ym > cur) },
+        h("summary", {}, h("span", { class: "date" }, +m.ym.slice(5) + "월", m.ym === cur && " 지금"), h("h2", {}, m.title)), h("ul", {}, m.items.map(x => h("li", {}, x))))));
   },
   rest: () => h("div", { class: "stack form" }, head("아직 만들지 않은 부분이다", "공부법, 자격증, 지원처, 자소서를 한 번에 만든다. 일정은 그대로 둔다."),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn main", disabled: !!job, onclick: restOfGuide }, job ? "만드는 중" : "이어서 만들기"), job && btn("그만두기", () => job?.ctl.abort())),
@@ -374,7 +386,7 @@ async function wipe() {
     else if (!localOnly) await Promise.all(["profile", "roadmap", "checks"].map(k => ref(k).delete()));
     for (const k of ["profile", "roadmap", "checks", "facts"]) try { localStorage.removeItem(lkey(k)); } catch {}
   } catch { return say("지우지 못했다. 인터넷 연결을 확인하고 다시 시도한다."); }
-  profile = map = null; done = {}; draft = {}; step = 0; armed = ""; signed = false; say("");
+  profile = map = null; done = {}; draft = {}; step = 0; signed = false; say("");
   go("home");
 }
 
@@ -416,6 +428,10 @@ async function signIn() {
   if (signed && !profile) step = 0;
   render(true);
 }
+function openMenu(on) { $("tabs").classList.toggle("open", on); $("menu").setAttribute("aria-expanded", on); }
+$("menu").onclick = () => openMenu(!$("tabs").classList.contains("open"));
+$("tabs").onclick = e => { if (e.target.closest("[aria-current]")) openMenu(false); };   // the current screen: no hashchange follows
+addEventListener("keydown", e => { if (e.key === "Escape" && $("tabs").classList.contains("open")) { openMenu(false); $("menu").focus(); } });
 const view = () => { const v = location.hash.slice(1); return TABS.some(t => t[0] === v) ? v : "home"; };
 function go(v) { if (view() === v) render(true); else location.hash = v; }
 function render(moved) {
@@ -427,15 +443,13 @@ function render(moved) {
   app.className = v === "start" ? "" : "wrap";   // the opening photograph runs edge to edge
   const tabs = $("tabs");
   tabs.hidden = !map || v === "failed" || v === "loading" || v === "start";
+  $("menu").hidden = tabs.hidden;
+  if (moved) openMenu(false);
   tabs.replaceChildren(...TABS.map(([k, t]) => h("a", { href: "#" + k, "aria-current": k === v ? "page" : null }, t)));
   app.replaceChildren(V[!map?.orgs && ["study", "cert", "orgs", "essay"].includes(v) ? "rest" : v]());
-  if (moved) {
-    scrollTo(0, 0); app.focus({ preventScroll: true });
-    const on = tabs.querySelector("[aria-current]");
-    if (on) tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - 16;
-  }
+  if (moved) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
-addEventListener("hashchange", () => { armed = ""; step = 0; render(true); });
+addEventListener("hashchange", () => { step = 0; render(true); });
 
 // ---------- start ----------
 async function connect() {

@@ -46,6 +46,7 @@ function fake(mode) {
   const pics = p => p.waitForFunction(() => [...document.querySelectorAll(".pic img")].every(i => { i.loading = "eager"; return i.complete && i.naturalWidth > 0; }), null, { timeout: 5000 });
   const snap = async (p, n) => { await pics(p); return shots && p.screenshot({ path: path.join(shots, n + ".png"), fullPage: true }); };
   const fits = async (p, n) => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sideways scroll: " + n);
+  const tab = async (p, t) => { if (await p.isVisible("#menu")) await p.click("#menu"); await p.click(`#tabs a[href="#${t}"]`); await p.waitForSelector("#tabs:not(.open)", { state: "attached" }); };
   const next = p => p.click("button[type=submit]");
   const fill = async p => {
     await p.click("text=Claude 계정으로 로그인");
@@ -63,15 +64,19 @@ function fake(mode) {
     await p.waitForSelector(".dday"); await snap(p, "home-" + w); await fits(p, "home");
     const web = (await p.evaluate(() => window.prompts)).filter(x => x.web);
     assert(web.length === 1 && !web[0].q.includes("비밀동네") && !web[0].q.includes("대회"), "private answers must stay out of the web search prompt");
-    await p.click(".check >> nth=0"); await p.waitForTimeout(50); await p.reload(); await p.waitForSelector(".dday");
+    await p.click(".check >> nth=0"); await p.waitForSelector("text=/하루 할 일 \\d+개 중 1개/"); assert.equal(await p.locator("#tally progress").evaluate(e => e.value), 1);
+    await p.click(".switch"); assert(!await p.isVisible(".tasks .check >> nth=0")); await p.click(".switch"); assert(await p.isVisible(".tasks .check >> nth=0"));
+    assert.deepEqual(await p.locator(".lanes .badge").allTextContents(), ["확정", "추정"]);
+    await p.waitForTimeout(50); await p.reload(); await p.waitForSelector(".dday");
     assert(await p.isChecked(".check input >> nth=0"), "a check survives a reload");
-    for (const t of ["plan", "study", "cert", "video", "orgs", "essay", "check", "profile"]) { await p.click(`#tabs a[href="#${t}"]`); await p.waitForSelector(`#tabs a[href="#${t}"][aria-current]`); await snap(p, `${t}-${w}`); await fits(p, t); }
-    await p.click('#tabs a[href="#video"]'); await p.waitForSelector("text=물류관리사 하나면");
+    for (const t of ["plan", "study", "cert", "video", "orgs", "essay", "check", "profile"]) { await tab(p, t); await p.waitForSelector(`#tabs a[href="#${t}"][aria-current]`, { state: "attached" }); await snap(p, `${t}-${w}`); await fits(p, t); }
+    await tab(p, "video"); await p.waitForSelector("text=물류관리사 하나면");
     assert.deepEqual(await p.locator('optgroup[label="내 로드맵"] option').allTextContents(), ["무역, 물류, 해운", "ADsP", "한국사능력검정"]);
     await p.selectOption("#topic", "sqld"); await p.waitForSelector("text=아직 요약하지 않은"); assert.equal(await p.locator(".films article").count(), 1);
-    await p.click('#tabs a[href="#orgs"]'); await p.waitForSelector('#tabs a[href="#orgs"][aria-current]');
+    await tab(p, "orgs"); await p.waitForSelector('#tabs a[href="#orgs"][aria-current]', { state: "attached" });
     assert.equal(await p.locator("main a").count(), 1); assert(!await p.evaluate(() => window.hacked), "markup in results must stay text");
-    await p.click('#tabs a[href="#profile"]'); await p.waitForSelector("#f-major"); assert.equal(await p.inputValue("#f-major"), "무역학부");
+    await tab(p, "profile"); await p.waitForSelector("#f-major"); assert.equal(await p.inputValue("#f-major"), "무역학부");
+    await p.click("text=내 정보 모두 지우기"); await snap(p, "modal-" + w); await p.keyboard.press("Escape"); assert(!await p.isVisible("#wipe")); assert(await p.inputValue("#f-major"));
     await p.click("text=내 정보 모두 지우기"); await p.click("text=/^모두 지우기$/"); await p.waitForSelector("text=Claude 계정으로 로그인");
     assert.equal(await p.evaluate(() => sessionStorage.db), "{}");
   }
@@ -83,7 +88,7 @@ function fake(mode) {
   p = await open("ok"); await p.evaluate(() => { sessionStorage.stopAt = '"months"'; }); await fill(p); await p.waitForSelector("text=아직 로드맵이 없다"); await p.waitForSelector("text=사용 한도");
   await p.evaluate(() => { sessionStorage.stopAt = '"exam"'; }); await p.reload(); await p.click("text=로드맵 만들기"); await p.waitForSelector(".dday"); await p.waitForSelector("text=일정까지 만들었다"); await snap(p, "half");
   assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web).length, 0, "the search is not repeated");
-  await p.reload(); await p.waitForSelector(".dday"); await p.click('#tabs a[href="#cert"]'); await p.click("text=이어서 만들기"); await p.waitForSelector("text=사용 한도"); await snap(p, "rest");
+  await p.reload(); await p.waitForSelector(".dday"); await tab(p, "cert"); await p.click("text=이어서 만들기"); await p.waitForSelector("text=사용 한도"); await snap(p, "rest");
   await p.evaluate(() => { sessionStorage.stopAt = ""; }); await p.click("text=이어서 만들기"); await p.waitForSelector("td >> text=ADsP");
   assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web || x.q.includes('"months"')).length, 0, "only the missing part is made");
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);

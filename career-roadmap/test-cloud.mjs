@@ -132,7 +132,7 @@ const good = { kind: "plan", p: { major: "무역학부", company: "가", status:
 assert.deepEqual(await call(p, good), [429, { code: "limit" }], "one roadmap a day");
 assert.equal((await call(p, { kind: "constructor" }))[0], 400); assert.equal((await call(p, { ...good, p: {} }))[0], 400); assert.equal(asked.length, n);
 assert.equal((await fetch(url + "api/generate", { method: "POST", body: "{}" })).status, 401);
-await p.click('#tabs a[href="#profile"]'); await fill(p, "간호학과"); await p.waitForSelector("text=오늘 만들 수 있는 횟수"); assert(await p.isVisible(".dday"), "the old roadmap stays");
+await p.click("#menu"); await p.click('#tabs a[href="#profile"]'); await fill(p, "간호학과"); await p.waitForSelector("text=오늘 만들 수 있는 횟수"); assert(await p.isVisible(".dday"), "the old roadmap stays");
 
 // another person sees nothing of the first
 const p2 = await open(); await snap(p2, "cloud-start-1280"); await signIn(p2, "b@example.com"); await p2.waitForSelector("#f-major"); assert.equal(await p2.inputValue("#f-major"), "");
@@ -147,7 +147,7 @@ await assert.rejects(as("authenticated", c, "select take_run('x', 'plan', 'x', 9
 process.env.DAILY_TOTAL = "1"; assert.deepEqual(await call(p2, good), [429, { code: "full" }]); delete process.env.DAILY_TOTAL;
 
 // leaving removes everything but the hashed count, and does not reset the limit
-await p.click('#tabs a[href="#profile"]'); await p.click("text=내 정보 모두 지우기"); await p.click("text=/^모두 지우기$/"); await p.waitForSelector("#agree");
+await p.click("#menu"); await p.click('#tabs a[href="#profile"]'); await p.click("text=내 정보 모두 지우기"); await p.click("text=/^모두 지우기$/"); await p.waitForSelector("#agree");
 assert.equal((await pg.query("select 1 from auth.users where email = 'a@example.com'")).rows.length, 0);
 assert.equal((await pg.query("select 1 from docs where user_id = $1", [a])).rows.length, 0);
 assert.equal((await pg.query("select 1 from runs where result is not null")).rows.length, 0);
