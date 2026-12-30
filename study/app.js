@@ -104,10 +104,10 @@ function empty(title, hint, action) {
   return e;
 }
 
-// 화면: home · quiz · result · record · list. 문제를 푸는 동안에는 탭 바를 숨긴다.
+// 화면: home · quiz · study · result · record · list. 공부하거나 푸는 동안에는 탭 바를 숨긴다.
 function show(name, ...children) {
   view = name;
-  $('tabs').hidden = name === 'quiz';
+  $('tabs').hidden = name === 'quiz' || name === 'study';
   for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.view === name);
   $('screen').replaceChildren(...children);
   scrollTo(0, 0);
@@ -226,9 +226,38 @@ function chapter(i) {
   head.append(btn('‹ 챕터', 'text', chapters), el('strong', c.name), el('span', ''));
   const dl = el('dl', '', 'card concepts');
   for (const [term, desc] of c.terms) dl.append(el('dt', term), el('dd', desc));
-  show('chapter', head, el('h2', '1. 개념 정리'), dl,
+  show('chapter', head,
+    btn('1. 개념 공부', 'btn primary wide', () => learn(i)),
     btn('2. 카드 퀴즈', 'btn wide', () => cards(i)),
-    btn('3. 마무리 퀴즈', 'btn primary wide', () => closing(i)));
+    btn('3. 마무리 퀴즈', 'btn wide', () => closing(i)),
+    el('h2', '한눈에 보기'), dl);
+}
+
+// 개념 공부: 개념마다 이해하기 → 가리고 떠올리기 → 확인. → / ← 또는 아래 버튼으로 넘긴다.
+function learn(i, step = 0) {
+  const { terms } = CHAPTERS[subject][i];
+  const at = Math.floor(step / 3), phase = step % 3;
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 나가기', 'text', () => chapter(i)), el('strong', '개념 공부'), el('span', `${Math.min(at + 1, terms.length)} / ${terms.length}`));
+  const row = el('div', '', 'actions');
+  const prev = btn('← 이전', 'btn', () => learn(i, step - 1));
+  prev.id = 'prev';
+  prev.disabled = !step;
+  if (at >= terms.length) {
+    row.append(prev);
+    return show('study', head, empty('개념을 다 봤어요', '카드 퀴즈로 외웠는지 확인해 보세요.', btn('카드 퀴즈', 'btn primary', () => cards(i))), row);
+  }
+  const [term, desc] = terms[at], [explain, tip] = NOTES[term];
+  const card = el('article', '', 'card learn');
+  card.setAttribute('aria-live', 'polite');
+  card.append(el('small', ['이해하기', '가리고 떠올리기', '확인'][phase]), el('h2', term));
+  if (phase === 1) card.append(el('p', '뜻과 핵심을 소리 내어 말해 보세요.', 'hint'));
+  else card.append(el('p', desc, 'key'), ...(phase ? [] : [el('p', explain)]), el('p', '외우기 · ' + tip, 'tip'));
+  const next = btn(['가리고 외우기 →', '확인하기 →', '다음 개념 →'][phase], 'btn primary', () => learn(i, step + 1));
+  next.id = 'next';
+  row.append(prev, next);
+  show('study', head, bar(at, terms.length, '개념 진행'), card, row);
+  next.focus({ preventScroll: true });
 }
 
 const closing = i => start(CHAPTERS[subject][i].q, () => chapter(i), '챕터로');
@@ -430,9 +459,10 @@ $('theme').onclick = () => {
   localStorage.theme = root.dataset.theme = dark ? 'light' : 'dark';
 };
 
-// 숫자 1~4로 고르기. 다음 문제는 포커스가 가 있어 Enter로 넘어간다.
+// 개념 공부는 ← →, 문제는 숫자 1~4로 고르기. 다음 문제는 포커스가 가 있어 Enter로 넘어간다.
 addEventListener('keydown', e => {
   if (e.target.matches('input') || $('study').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (view === 'study') $({ ArrowRight: 'next', ArrowLeft: 'prev' }[e.key])?.click();
   document.querySelectorAll('.choice')[Number(e.key) - 1]?.click();
 });
 
