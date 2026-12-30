@@ -61,7 +61,7 @@ function start(wrong = false) {
   wrongOnly = wrong;
   list = queue(QUESTIONS[subject], progress, wrong);
   pos = 0;
-  for (const b of $('subjects').children) b.toggleAttribute('aria-current', b.textContent === subject);
+  for (const b of $('subjects').children) b.toggleAttribute('aria-current', b.dataset.name === subject);
   show();
 }
 
@@ -70,7 +70,7 @@ function show() {
   const quiz = $('quiz'), q = list[pos];
   const modes = el('div', '', 'row');
   for (const [label, wrong] of [['문제 풀기', false], ['오답 복습', true]]) {
-    const b = el('button', label, wrong === wrongOnly ? 'btn' : 'btn ghost');
+    const b = el('button', label, wrong === wrongOnly ? 'btn primary' : 'btn');
     b.type = 'button';
     b.onclick = () => start(wrong);
     modes.append(b);
@@ -118,8 +118,12 @@ async function enter() {
 }
 
 for (const name of Object.keys(QUESTIONS)) {
-  const b = el('button', name);
+  const b = el('button', '');
   b.type = 'button';
+  b.dataset.name = name;
+  const icon = el('i', name === 'ADsP' ? 'A' : name[0]);
+  icon.setAttribute('aria-hidden', 'true');
+  b.append(icon, name);
   b.onclick = () => { subject = name; start(); };
   $('subjects').append(b);
 }
@@ -140,6 +144,11 @@ $('login').onsubmit = async e => {
 };
 
 $('logout').onclick = () => { localStorage.removeItem('session'); location.reload(); };
+
+$('theme').onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  localStorage.theme = root.dataset.theme = dark ? 'light' : 'dark';
+};
 
 if (session) enter();
 else $('login').hidden = false;

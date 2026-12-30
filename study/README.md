@@ -1,11 +1,15 @@
 # 자격증 학습기 (한능검·컴활·ADsP)
 
-## 처음 한 번
-1. 수퍼베이스 → SQL Editor에서 `setup.sql` 실행
-2. Authentication → Sign In / Providers에서 "Allow new users to sign up" 끄기
-3. Authentication → Users → Add user → 이메일 `아이디@study.example.com`, 비밀번호 입력, Auto Confirm 켜기
-4. 이 `study` 폴더를 정적 호스팅(Cloudflare Pages, Netlify 등)에 올리고 산 도메인 연결
-5. 친구에게 주소, 아이디, 비밀번호 전달
+## 상태
+- 수퍼베이스 표(`study_progress`)와 계정 `me`, `friend`는 만들어 두었습니다. 비밀번호는 저장소에 적지 않습니다.
+- 계정 추가: Authentication → Users → Add user (`아이디@study.example.com`, Auto Confirm) 뒤에 SQL Editor에서
+  `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"study":true}' where email = '아이디@study.example.com';`
+
+## 남은 일
+이 `study` 폴더를 정적 호스팅(Cloudflare Pages, Netlify 등)에 올리고 산 도메인 연결.
+
+## 기출
+기출 원문은 이 저장소에 옮기지 않고 공식 사이트로 연결합니다. 화면 규칙은 `../UI-RULES.md`.
 
 ## 알아둘 것
 - 로그인은 풀이 기록을 사람별로 나누는 장치입니다. `questions.js`의 문제는 주소를 아는 누구나 읽을 수 있습니다.

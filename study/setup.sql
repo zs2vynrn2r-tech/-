@@ -1,4 +1,4 @@
--- 수퍼베이스 SQL Editor에서 한 번 실행
+-- 이미 적용됨 (마이그레이션 create_study_progress). 새 프로젝트로 옮길 때만 실행.
 create table public.study_progress (
   user_id uuid primary key default auth.uid() references auth.users on delete cascade,
   data jsonb not null default '{}' check (pg_column_size(data) < 200000)
@@ -6,5 +6,7 @@ create table public.study_progress (
 alter table public.study_progress enable row level security;
 revoke all on public.study_progress from anon;
 grant select, insert, update on public.study_progress to authenticated;
+-- app_metadata는 서버에서만 정할 수 있어, 누가 스스로 가입해도 이 표는 쓰지 못한다.
 create policy "own row" on public.study_progress for all to authenticated
-  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+  using (user_id = (select auth.uid()) and (select auth.jwt()->'app_metadata'->>'study') = 'true')
+  with check (user_id = (select auth.uid()) and (select auth.jwt()->'app_metadata'->>'study') = 'true');
