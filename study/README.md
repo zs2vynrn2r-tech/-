@@ -1,7 +1,7 @@
 # 자격증 학습기 (한능검·컴활·ADsP)
 
 ## 상태
-- 수퍼베이스 표(`study_progress`)와 계정 `me`, `friend`는 만들어 두었습니다. 비밀번호는 저장소에 적지 않습니다.
+- 수퍼베이스 표(`study_progress`)와 계정 `jaden`, `student01`~`student05`는 만들어 두었습니다. 비밀번호는 저장소에 적지 않습니다.
 - 계정 추가: Authentication → Users → Add user (`아이디@study.example.com`, Auto Confirm) 뒤에 SQL Editor에서
   `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"study":true}' where email = '아이디@study.example.com';`
 
