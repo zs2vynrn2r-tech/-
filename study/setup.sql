@@ -10,3 +10,8 @@ grant select, insert, update on public.study_progress to authenticated;
 create policy "own row" on public.study_progress for all to authenticated
   using (user_id = (select auth.uid()) and (select auth.jwt()->'app_metadata'->>'study') = 'true')
   with check (user_id = (select auth.uid()) and (select auth.jwt()->'app_metadata'->>'study') = 'true');
+
+-- 회차별 기출 PDF (이미 적용됨, private_papers_bucket). 친구끼리만: 비공개 저장소, 로그인한 study 사용자만 읽는다.
+insert into storage.buckets (id, name, public) values ('papers', 'papers', false);
+create policy "study reads papers" on storage.objects for select to authenticated
+  using (bucket_id = 'papers' and (select auth.jwt()->'app_metadata'->>'study') = 'true');

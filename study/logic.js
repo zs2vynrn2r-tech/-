@@ -45,7 +45,7 @@ function paperUrl(level, round) {
   const [code, rounds] = PAPERS[level];
   return rounds.split(' ').includes(String(round)) ? `https://www.historyexam.go.kr/web/qbank/past?level=${code}&time=${round}` : null;
 }
-// 허락받아 게시한 회차 PDF (make-papers.py). 공식 사이트에 공개된 회차와 같다.
+// 회차 PDF의 비공개 저장소(papers) 안 경로. make-papers.py로 만들고, 로그인한 사람만 받는다.
 const paperPdf = (level, round) => paperUrl(level, round) && `papers/${PAPERS[level][0]}-${round}.pdf`;
 // marks: 고른 답 ('0'은 안 고름)
 function grade(marks, key) {

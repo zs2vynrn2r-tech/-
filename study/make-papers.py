@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """공식 사이트의 공개 기출 문항 이미지를 회차별 PDF(papers/)로 만든다. 게시는 국사편찬위원회 허락 범위에서만.
-PDF는 저장소에 넣지 않는다. 배포 전에 실행하면 없는 것만 만든다. 필요: Pillow, curl."""
+PDF는 저장소에 넣지 않는다. 다시 실행하면 없는 것만 만든다. 필요: Pillow, curl."""
 import subprocess, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

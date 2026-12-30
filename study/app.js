@@ -37,6 +37,18 @@ async function api(path, options = {}, retry = true) {
   return res;
 }
 
+async function signed(path, retry = true) {
+  const res = await fetch(`${URL_}/storage/v1/object/sign/${path}`, {
+    method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${session.access}`, 'Content-Type': 'application/json' }, body: '{"expiresIn":3600}'
+  });
+  if (retry && [400, 401, 403].includes(res.status)) { // 로그인 토큰이 만료되면 저장소는 400을 준다
+    await auth('refresh_token', { refresh_token: session.refresh });
+    return signed(path, false);
+  }
+  if (!res.ok) throw new Error(res.status);
+  return `${URL_}/storage/v1${(await res.json()).signedURL}`;
+}
+
 // 서버 기록을 먼저 합친 뒤 올린다. 실패해도 이 기기에는 남아 있다.
 let saving = Promise.resolve();
 function sync() {
@@ -162,11 +174,13 @@ function omr(exam, level = '심화', round = '') {
   const pdf = el('a', '', 'btn primary wide paper');
   if (round && paperUrl(level, Number(round))) {
     pdf.textContent = `제${round}회 ${level} PDF 열기${level === '기본' && round === '71' ? ' (24번 없음)' : ''}`;
-    pdf.href = paperPdf(level, Number(round));
     pdf.target = '_blank';
     pdf.rel = 'noopener';
+    // 비공개 저장소라 로그인한 사람에게만 1시간짜리 주소를 받아 붙인다
+    const path = paperPdf(level, Number(round));
+    signed(path).then(url => pdf.href = url).catch(() => pdf.textContent = 'PDF를 불러오지 못했어요. 회차를 다시 골라 주세요.');
   }
-  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(pdf.href ? [pdf] : []), ...(round ? [paper] : [])];
+  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(pdf.textContent ? [pdf] : []), ...(round ? [paper] : [])];
   const id = `!${level}:${Number(round)}`;
   if (!round) return show('omr', ...top, empty('회차를 먼저 골라 주세요', '회차마다 답이 따로 저장됩니다.'));
 
