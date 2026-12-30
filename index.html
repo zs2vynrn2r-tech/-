@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI 도감</title>
+<style>
+  body { margin: 0; padding: 24px; background: #f5f5f4; color: #1c1917; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1000px; margin: auto; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  header { max-width: 1000px; margin: 0 auto 24px; }
+  article { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 16px; min-width: 0; }
+  h2 { margin: 0 0 8px; font-size: 1rem; }
+  iframe { width: 100%; height: 180px; border: 0; }
+  summary { cursor: pointer; margin: 8px 0; }
+  pre { overflow: auto; max-height: 240px; background: #1c1917; color: #f5f5f4; padding: 12px; border-radius: 8px; font-size: 13px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #a8a29e; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UI 도감</h1>
+  <p>마음에 드는 것을 골라 "코드 복사"를 누른 뒤 내 페이지에 붙여 넣으세요.</p>
+</header>
+<main></main>
+
+<!-- 새 항목 추가: <template data-name="이름"> 하나를 더 쓰면 됩니다. 안의 내용이 그대로 복사됩니다. -->
+<template data-name="버튼">
+<style>
+  .btn { font: 600 15px system-ui, sans-serif; padding: 10px 18px; border-radius: 8px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #1d4ed8; }
+  .btn:hover { filter: brightness(.92); }
+</style>
+<button type="button" class="btn">확인</button>
+<button type="button" class="btn ghost">취소</button>
+</template>
+
+<template data-name="카드">
+<style>
+  .card { font-family: system-ui, sans-serif; max-width: 280px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 4px 12px #0000000f; }
+  .card h3 { margin: 0 0 4px; }
+  .card p { margin: 0; color: #4b5563; }
+</style>
+<div class="card">
+  <h3>카드 제목</h3>
+  <p>짧은 설명을 여기에 적습니다.</p>
+</div>
+</template>
+
+<template data-name="입력창">
+<style>
+  .field { display: grid; gap: 4px; max-width: 260px; font: 14px system-ui, sans-serif; }
+  .field input { font: inherit; padding: 10px; border: 1px solid #6b7280; border-radius: 8px; }
+</style>
+<label class="field">이메일
+  <input type="email" placeholder="name@example.com">
+</label>
+</template>
+
+<template data-name="배지">
+<style>
+  .badge { font: 600 13px system-ui, sans-serif; padding: 3px 10px; border-radius: 99px; background: #dcfce7; color: #166534; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+</style>
+<span class="badge">완료</span>
+<span class="badge warn">대기</span>
+</template>
+
+<template data-name="토글 스위치">
+<style>
+  .switch { display: inline-flex; gap: 8px; align-items: center; font: 15px system-ui, sans-serif; cursor: pointer; }
+  .switch input { appearance: none; width: 44px; height: 24px; margin: 0; border-radius: 99px; background: #6b7280; cursor: pointer; }
+  .switch input::before { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; transition: translate .15s; }
+  .switch input:checked { background: #15803d; }
+  .switch input:checked::before { translate: 20px; }
+</style>
+<label class="switch"><input type="checkbox" role="switch">알림 받기</label>
+</template>
+
+<template data-name="모달">
+<style>
+  .open, .modal button { font: 15px system-ui, sans-serif; padding: 8px 14px; cursor: pointer; }
+  .modal { border: 0; border-radius: 12px; padding: 20px; box-shadow: 0 10px 40px #0004; font-family: system-ui, sans-serif; }
+  .modal::backdrop { background: #0006; }
+</style>
+<button type="button" class="open" onclick="this.nextElementSibling.showModal()">모달 열기</button>
+<dialog class="modal" aria-label="안내">
+  <p>저장되었습니다.</p>
+  <form method="dialog"><button>닫기</button></form>
+</dialog>
+</template>
+
+<script>
+for (const t of document.querySelectorAll('template[data-name]')) {
+  const name = t.dataset.name, code = t.innerHTML.trim();
+  const card = document.createElement('article');
+  card.innerHTML = '<h2></h2><iframe></iframe><button type="button">코드 복사</button><details><summary>코드 보기</summary><pre></pre></details>';
+  const [title, frame, copy, details] = card.children;
+  title.textContent = frame.title = name;
+  frame.srcdoc = code;
+  details.lastElementChild.textContent = code;
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      copy.textContent = '복사됨';
+    } catch {
+      details.open = true;
+      getSelection().selectAllChildren(details.lastElementChild);
+      copy.textContent = '선택된 코드를 직접 복사하세요';
+    }
+    setTimeout(() => copy.textContent = '코드 복사', 2000);
+  };
+  document.querySelector('main').append(card);
+}
+</script>
+</body>
+</html>
