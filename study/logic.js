@@ -48,4 +48,10 @@ function grade(marks, key) {
   const wrong = [...key].flatMap((answer, i) => marks[i] === answer ? [] : [i + 1]);
   return { right: key.length - wrong.length, wrong };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade };
+// 한능검: 배점 합계와 인증 급수 (심화 80·70·60점 = 1·2·3급, 기본 = 4·5·6급)
+function examScore(level, marks, key, scores) {
+  const points = [...key].reduce((n, answer, i) => n + (marks[i] === answer ? Number(scores[i]) : 0), 0);
+  const step = points >= 80 ? 0 : points >= 70 ? 1 : points >= 60 ? 2 : -1;
+  return { points, rank: step < 0 ? '불합격' : `${(level === '심화' ? 1 : 4) + step}급` };
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade, examScore };

@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade, examScore } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -30,4 +30,16 @@ assert.strictEqual(parseKey('1234', 5, 5), null);
 assert.strictEqual(parseKey('1234a', 5, 5), null);
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
+const ANSWERS = require('./answers.js');
+for (const [level, rounds] of Object.entries(ANSWERS)) {
+  assert(Object.keys(rounds).length >= 10, level);
+  for (const [round, [key, scores]] of Object.entries(rounds)) {
+    assert(new RegExp(level === '심화' ? '^[1-5]{50}$' : '^[1-4]{50}$').test(key), level + round);
+    assert.strictEqual([...scores].reduce((n, s) => n + Number(s), 0), 100, level + round);
+  }
+}
+assert.deepStrictEqual(examScore('심화', '11', '11', '23'), { points: 5, rank: '불합격' });
+const full = '1'.repeat(50), two = '2'.repeat(50);
+assert.deepStrictEqual(examScore('심화', full, full, two), { points: 100, rank: '1급' });
+assert.deepStrictEqual(examScore('기본', '1'.repeat(30) + '0'.repeat(20), full, two), { points: 60, rank: '6급' });
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

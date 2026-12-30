@@ -143,15 +143,22 @@ function omr(exam, level = '심화', round = '') {
   const history = exam === '한능검', choices = history && level === '심화' ? 5 : 4;
   const head = el('div', '', 'head');
   head.append(btn('‹ 홈', 'text', home), el('strong', exam + ' 채점'), el('span', ''));
-  const roundInput = el('input', '');
-  roundInput.type = 'number';
-  roundInput.min = 1;
-  roundInput.max = 999;
+  const official = history ? ANSWERS[level] : null;
+  const roundInput = el(history ? 'select' : 'input', '');
+  if (history) {
+    roundInput.append(new Option('회차를 고르세요', ''));
+    for (const n of Object.keys(official).sort((a, b) => b - a)) roundInput.append(new Option(`제${n}회`, n));
+    if (!official[round]) round = '';
+  } else {
+    roundInput.type = 'number';
+    roundInput.min = 1;
+    roundInput.max = 999;
+    roundInput.placeholder = '회차';
+  }
   roundInput.value = round;
-  roundInput.placeholder = history ? '회차 (예: 73)' : '회차';
   roundInput.setAttribute('aria-label', '회차');
   roundInput.onchange = () => omr(exam, level, roundInput.value);
-  const source = el('p', history ? '문제지와 정답표: ' : '가지고 있는 객관식 50문항 문제지와 정답표로 채점합니다.');
+  const source = el('p', history ? '국사편찬위원회 공개 정답으로 채점합니다. 문제지: ' : '가지고 있는 객관식 50문항 문제지와 정답표로 채점합니다.');
   const link = el('a', '국사편찬위원회 한국사능력검정시험');
   link.href = 'https://www.historyexam.go.kr/';
   link.target = '_blank';
@@ -159,7 +166,7 @@ function omr(exam, level = '심화', round = '') {
   if (history) source.append(link);
   const top = [head, source, ...(history ? [segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류')] : []), roundInput];
   const id = `!${history ? level : exam}:${Number(round)}`;
-  if (!(Number.isInteger(Number(round)) && round >= 1 && round <= 999)) return show('omr', ...top, empty('회차를 먼저 넣어 주세요', '회차마다 답이 따로 저장됩니다.'));
+  if (!(Number.isInteger(Number(round)) && round >= 1 && round <= 999)) return show('omr', ...top, empty(history ? '회차를 먼저 골라 주세요' : '회차를 먼저 넣어 주세요', '회차마다 답이 따로 저장됩니다.'));
 
   const draft = `omr:${session.user}:${id}`, saved = progress[id];
   const marks = (store(draft) || saved?.[2] || '0'.repeat(COUNT)).split('');
@@ -190,19 +197,21 @@ function omr(exam, level = '심화', round = '') {
   out.hidden = true;
   out.setAttribute('role', 'status');
   const mark = () => {
-    const answers = parseKey(key.value, COUNT, choices);
+    const [answers, scores] = history ? official[round] : [parseKey(key.value, COUNT, choices)];
     out.hidden = false;
     if (!answers) return out.replaceChildren(el('p', `정답표는 1~${choices} 숫자 ${COUNT}개여야 합니다. 지금 넣은 내용을 확인해 주세요.`));
     const { right, wrong } = grade(marks.join(''), answers);
     rows.forEach((r, i) => r.classList.toggle('bad', wrong.includes(i + 1)));
-    out.replaceChildren(el('h2', `${COUNT}문제 중 ${right}문제 맞힘`),
+    const score = history && examScore(level, marks.join(''), answers, scores);
+    out.replaceChildren(el('h2', score ? `${score.points}점 · ${score.rank}` : `${COUNT}문제 중 ${right}문제 맞힘`),
+      ...(score ? [el('p', `${COUNT}문제 중 ${right}문제 맞힘`)] : []),
       el('p', wrong.length ? '틀린 번호: ' + wrong.map(n => `${n}번(정답 ${answers[n - 1]})`).join(', ') : '모두 맞혔습니다.'),
-      el('small', '점수나 합격 여부가 아니라 맞힌 개수로 보여 줍니다.'));
+      el('small', history ? '배점은 공개 정답표 기준입니다.' : '점수나 합격 여부가 아니라 맞힌 개수로 보여 줍니다.'));
     progress[id] = [right, Date.now(), marks.join(''), answers];
     store('progress:' + session.user, progress);
     sync();
   };
-  show('omr', ...top, el('h2', '1. 내 답 표시'), sheet, el('h2', '2. 정답표 넣기'), key, btn('채점하기', 'btn primary wide', mark), out);
+  show('omr', ...top, el('h2', '내 답 표시'), sheet, ...(history ? [] : [el('h2', '정답표 넣기'), key]), btn('채점하기', 'btn primary wide', mark), out);
 }
 
 function chapters() {
