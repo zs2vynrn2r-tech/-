@@ -14,7 +14,20 @@ function queue(questions, progress, wrongOnly) {
 // 오늘(이 기기 시간) 푼 문제 수와 맞힌 수. 같은 문제는 마지막 결과 한 번만 센다.
 function today(progress, now = Date.now()) {
   const day = new Date(now).toDateString();
-  const done = Object.values(progress).filter(v => new Date(v[1]).toDateString() === day);
+  const done = Object.entries(progress).filter(([k, v]) => k[0] !== '@' && new Date(v[1]).toDateString() === day).map(e => e[1]);
   return { total: done.length, right: done.filter(v => v[0] === 1).length };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today };
+// 공부한 날은 '@2026-12-30': [푼 횟수, 시각] 으로 남긴다. (문제 기록은 마지막 시각만 남아 달력에 못 쓴다)
+function dayKey(t = new Date()) {
+  const d = new Date(t), two = n => String(n).padStart(2, '0');
+  return `@${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+// 오늘(오늘 아직 안 했으면 어제)부터 거꾸로 이어진 날 수
+function daysInRow(progress, now = Date.now()) {
+  const d = new Date(now);
+  if (!progress[dayKey(d)]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  for (; progress[dayKey(d)]; d.setDate(d.getDate() - 1)) n++;
+  return n;
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow };

@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow } = require('./logic.js');
 const Q = require('./questions.js');
 const all = Object.values(Q).flat();
 for (const [text, choices, why] of all) assert(text && why && new Set(choices).size === 4, text);
@@ -10,4 +10,9 @@ assert.deepStrictEqual(queue(qs, p, false).map(q => q[0]), ['c', 'b', 'a']);
 assert.deepStrictEqual(queue(qs, p, true).map(q => q[0]), ['a']);
 const now = Date.now();
 assert.deepStrictEqual(today({ a: [1, now], b: [0, now], c: [1, now - 2 * 86400000] }, now), { total: 2, right: 1 });
+const at = n => new Date(2026, 0, 3 - n, 12).getTime(), days = { [dayKey(at(1))]: [1, at(1)], [dayKey(at(2))]: [3, at(2)] };
+assert.strictEqual(dayKey(at(0)), '@2026-01-03');
+assert.strictEqual(daysInRow(days, at(0)), 2);
+assert.strictEqual(daysInRow(days, at(-2)), 0);
+assert.deepStrictEqual(today(days, at(1)), { total: 0, right: 0 });
 console.log('ok', all.length);

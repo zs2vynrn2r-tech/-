@@ -4,7 +4,7 @@ const DOMAIN = '@study.example.com'; // 아이디 뒤에 붙는 가짜 메일 �
 const $ = id => document.getElementById(id);
 const store = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k)) : localStorage.setItem(k, JSON.stringify(v));
 
-let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], wrongOnly = false, list = [], pos = 0, streak = 0, answered = false;
+let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], list = [], pos = 0, streak = 0, view = 'book';
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -50,53 +50,76 @@ function sync() {
   }).catch(() => $('sync').textContent = '서버에 저장하지 못했습니다. 기록은 이 기기에 남아 있습니다.');
 }
 
-function stat() {
-  const all = QUESTIONS[subject], right = all.filter(q => progress[q[0]]?.[0] === 1).length;
-  $('stat').textContent = `${subject}: ${all.length}문제 중 ${right}문제 맞힘`;
-  $('bar').max = all.length;
-  $('bar').value = right;
-  const t = today(progress);
-  $('today').textContent = `오늘 ${t.total}문제 · 맞힘 ${t.right}` + (streak > 1 ? ` · ${streak}번 연속 정답` : '');
-  for (const b of $('subjects').children) {
-    const qs = QUESTIONS[b.dataset.name];
-    b.lastElementChild.textContent = Math.round(qs.filter(q => progress[q[0]]?.[0] === 1).length / qs.length * 100) + '%';
-  }
+function btn(label, cls, onclick) {
+  const b = el('button', label, cls);
+  b.type = 'button';
+  b.onclick = onclick;
+  return b;
 }
 
-function start(wrong = false) {
-  wrongOnly = wrong;
+const percent = name => {
+  const all = QUESTIONS[name];
+  return Math.round(all.filter(q => progress[q[0]]?.[0] === 1).length / all.length * 100);
+};
+
+function bar(value, max) {
+  const p = document.createElement('progress');
+  p.max = max;
+  p.value = value;
+  p.setAttribute('aria-label', '진행률');
+  return p;
+}
+
+// 화면 넷: book(표지) · quiz(한 문제씩) · record(달력) · list(사전)
+function show(name, ...children) {
+  view = name;
+  $('subjects').hidden = name !== 'book';
+  for (const b of $('subjects').children) b.toggleAttribute('aria-current', b.dataset.name === subject);
+  $('screen').replaceChildren(...children);
+}
+
+function head(title, right) {
+  const h = el('div', '', 'head');
+  h.append(btn('‹ 나가기', 'text', book), el('strong', title), el('span', right || ''));
+  return h;
+}
+
+function book() {
+  const cover = el('div', '', 'book');
+  cover.append(el('strong', subject), el('span', percent(subject) + '%'), bar(percent(subject), 100));
+  const wrong = queue(QUESTIONS[subject], progress, true).length;
+  const links = el('div', '', 'links');
+  links.append(btn(`오답 ${wrong}`, 'text', () => start(true)), btn('기록', 'text', () => record()), btn('사전', 'text', dictionary));
+  const t = today(progress);
+  show('book', cover, btn('이어서 →', 'btn primary pill', () => start(false)), links,
+    el('p', `오늘 ${t.total}문제 · 맞힘 ${t.right}`, 'today'));
+}
+
+function start(wrong) {
   list = queue(QUESTIONS[subject], progress, wrong);
   pos = 0;
-  for (const b of $('subjects').children) b.toggleAttribute('aria-current', b.dataset.name === subject);
-  show();
+  streak = 0;
+  question();
 }
 
-function show() {
-  stat();
-  const quiz = $('quiz'), q = list[pos];
-  const modes = el('div', '', 'row');
-  for (const [label, wrong] of [['문제 풀기', false], ['오답 복습', true]]) {
-    const b = el('button', label, wrong === wrongOnly ? 'btn primary' : 'btn');
-    b.type = 'button';
-    b.onclick = () => start(wrong);
-    modes.append(b);
-  }
+function question() {
+  const q = list[pos];
   if (!q) {
-    quiz.replaceChildren(el('h2', wrongOnly ? '복습할 오답이 없습니다.' : '한 바퀴를 다 풀었습니다.'), modes);
+    show('quiz', head(subject), el('h2', list.length ? '한 바퀴를 다 풀었습니다.' : '복습할 오답이 없습니다.'), btn('표지로', 'btn primary pill', book));
     return;
   }
   const [text, choices, why] = q, answer = choices[0];
-  const next = el('button', '다음 문제', 'btn');
-  next.type = 'button';
+  const count = () => `${pos + 1} / ${list.length}` + (streak > 1 ? ` · ${streak}연속` : '');
+  const top = head(subject, count());
+  const next = btn('다음 문제', 'btn primary pill', () => { pos++; question(); });
   next.hidden = true;
-  next.onclick = () => { pos++; show(); };
   const note = el('p', '', 'alert');
   note.hidden = true;
+  note.setAttribute('role', 'status');
   const answerWith = picked => {
-    answered = true;
     const ok = picked?.dataset.choice === answer;
-    for (const other of [...buttons, idk]) other.disabled = true;
     for (const other of buttons) {
+      other.disabled = true;
       if (other.dataset.choice === answer) { other.classList.add('right'); other.append(' (정답)'); }
     }
     if (picked && !ok) { picked.classList.add('wrong'); picked.append(' (내 선택)'); }
@@ -105,42 +128,80 @@ function show() {
     idk.hidden = true;
     if (!ok) list.push(q); // 틀린 문제는 이번 바퀴 끝에 다시 나온다
     streak = ok ? streak + 1 : 0;
-    progress[text] = [ok ? 1 : 0, Date.now()];
+    const now = Date.now(), day = dayKey(now);
+    progress[text] = [ok ? 1 : 0, now];
+    progress[day] = [(progress[day]?.[0] || 0) + 1, now];
     store('progress:' + session.user, progress);
-    stat();
+    top.lastChild.textContent = count();
     sync();
     next.focus();
   };
   const buttons = [...choices].sort(() => Math.random() - 0.5).map((c, i) => {
-    const b = el('button', `${i + 1}. ${c}`, 'btn choice');
-    b.type = 'button';
+    const b = btn('', 'choice', () => answerWith(b));
     b.dataset.choice = c;
-    b.onclick = () => answerWith(b);
+    b.append(el('b', '①②③④'[i]), c);
     return b;
   });
-  const idk = el('button', '모르겠어요', 'text');
-  idk.type = 'button';
-  idk.onclick = () => answerWith(null);
-  quiz.replaceChildren(modes, el('p', `${pos + 1} / ${list.length}`), el('h2', text), ...buttons, idk, note, next);
+  const idk = btn('모르겠어요', 'btn pill', () => answerWith(null));
+  show('quiz', top, el('h2', text, 'q'), ...buttons, idk, note, next);
+}
+
+function record(month = new Date()) {
+  const y = month.getFullYear(), m = month.getMonth();
+  const stats = el('div', '', 'stats');
+  const days = Object.keys(progress).filter(k => k[0] === '@');
+  for (const [label, value] of [['이어서', daysInRow(progress) + '일'], ['공부한 날', days.length + '일'], ['푼 횟수', days.reduce((n, k) => n + progress[k][0], 0)]]) {
+    const d = el('div', '');
+    d.append(el('small', label), el('strong', value));
+    stats.append(d);
+  }
+  const nav = el('div', '', 'head');
+  const prev = btn('‹', 'text', () => record(new Date(y, m - 1))), after = btn('›', 'text', () => record(new Date(y, m + 1)));
+  prev.setAttribute('aria-label', '이전 달');
+  after.setAttribute('aria-label', '다음 달');
+  nav.append(prev, el('strong', `${y}. ${m + 1}`), after);
+  const cal = el('div', '', 'cal');
+  for (const w of '월화수목금토일') cal.append(el('small', w));
+  for (let i = (new Date(y, m, 1).getDay() + 6) % 7; i > 0; i--) cal.append(el('span', ''));
+  for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+    const n = progress[dayKey(new Date(y, m, d))]?.[0];
+    const cell = el('span', d, n ? 'done' : '');
+    if (n) cell.title = `${n}번 풀었음`;
+    cal.append(cell);
+  }
+  show('record', head('전체 기록'), stats, nav, cal);
+}
+
+function dictionary() {
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.placeholder = '문제·정답·해설 검색';
+  search.setAttribute('aria-label', search.placeholder);
+  const rows = QUESTIONS[subject].map(([text, choices, why]) => {
+    const d = el('details', ''), mark = progress[text];
+    d.append(el('summary', text + (mark ? (mark[0] ? ' ○' : ' ✕') : '')), el('p', '정답: ' + choices[0]), el('p', why));
+    d.dataset.find = `${text} ${choices[0]} ${why}`.toLowerCase();
+    return d;
+  });
+  search.oninput = () => rows.forEach(r => r.hidden = !r.dataset.find.includes(search.value.trim().toLowerCase()));
+  show('list', head(subject + ' 사전'), search, ...rows);
 }
 
 async function enter() {
   $('login').hidden = true;
   $('study').hidden = $('logout').hidden = false;
   progress = store('progress:' + session.user) || {};
-  start();
+  book();
   await sync();
-  if (answered) stat(); else start(wrongOnly); // 이미 답했으면 화면을 다시 그리지 않는다
+  if (view === 'book') book(); // 문제를 풀고 있으면 화면을 다시 그리지 않는다
 }
 
 for (const name of Object.keys(QUESTIONS)) {
-  const b = el('button', '');
-  b.type = 'button';
+  const b = btn('', '', () => { subject = name; book(); });
   b.dataset.name = name;
   const icon = el('i', name === 'ADsP' ? 'A' : name[0]);
   icon.setAttribute('aria-hidden', 'true');
-  b.append(icon, name, el('small', ''));
-  b.onclick = () => { subject = name; start(); };
+  b.append(icon, name);
   $('subjects').append(b);
 }
 
