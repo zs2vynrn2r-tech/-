@@ -39,7 +39,7 @@ h1 { margin: 0 0 8px; }
 .badge { margin-left: 8px; }
 .badge.bad { background: var(--surface-2); color: var(--danger); }
 .wide { margin-top: 12px; }
-.omr div { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.omr div { display: flex; align-items: center; gap: 4px; padding: 2px 0 2px 8px; }
 .omr div:nth-child(5n) { margin-bottom: 12px; }
 .omr b { width: 32px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .omr button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: 99px; background: none; }
