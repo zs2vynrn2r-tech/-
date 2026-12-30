@@ -125,7 +125,7 @@ td:first-child { font-weight: 600; }
 
 /* form */
 .form { max-width: 720px; }
-.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
 .steps li { padding-top: var(--space-xs); border-top: 4px solid var(--color-rule); color: var(--color-muted); font-size: 0.95rem; }
 .steps li.done { border-top-color: var(--color-accent); }
 .steps li[aria-current] { border-top-color: var(--color-accent); color: var(--color-ink); font-weight: 600; }
@@ -159,7 +159,7 @@ td:first-child { font-weight: 600; }
   .hero h1 { font-size: 2.488rem; } .hero .over { padding-block: var(--space-xl); } .banner h1 { font-size: 1.728rem; }
   .sample, .fields { padding-top: var(--space-2xl); } .shots { gap: var(--space-md); }
   .shots figure, .shots figure:nth-child(1), .shots figure:nth-child(4) { grid-column: span 6; } .shots .pic { height: 210px; }
-  .route, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .route li { min-height: 112px; }
+  .route { grid-template-columns: repeat(2, minmax(0, 1fr)); } .route li { min-height: 112px; }
   .two, .days > li { grid-template-columns: minmax(0, 1fr); } .days > li { gap: var(--space-2xs); }
   .month summary { grid-template-columns: 4.6em minmax(0, 1fr) auto; gap: var(--space-xs); } .month ul { padding-left: 1.2em; }
   .card { padding: var(--space-md); }
