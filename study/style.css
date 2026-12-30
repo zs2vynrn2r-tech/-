@@ -63,8 +63,7 @@ textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-r
 .subject { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
 .subject h2 { margin: 0 0 4px; }
 .subject i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 24%; background: #eebd70; color: #161619; font: 600 22px/1 Poppins, "IBM Plex Sans KR", sans-serif; }
-.subject:nth-of-type(3) i { background: var(--point); }
-.subject:nth-of-type(4) i { background: #7a5af8; color: #fff; }
+.subject:nth-of-type(3) i { background: #7a5af8; color: #fff; }
 .actions { grid-column: 1 / -1; display: flex; gap: 8px; }
 .actions .primary { flex: 1; }
 progress { display: block; width: 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--surface-2); appearance: none; }
