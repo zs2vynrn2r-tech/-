@@ -110,7 +110,6 @@ const signIn = async (p, id) => {
 const fill = async (p, major) => {
   await p.fill("#f-major", major); await p.fill("#f-company", "한국해양진흥공사"); await p.click("button[type=submit]");
   await p.selectOption("#f-status", "1학년"); await p.fill("#f-region", "비밀동네"); await p.click("button[type=submit]"); await p.click("button[type=submit]");
-  await p.selectOption("#f-hours", "10~20시간"); await p.click("button[type=submit]");
 };
 const call = (p, body) => p.evaluate(async x => { const k = Object.keys(localStorage).find(y => /auth-token$/.test(y)); const r = await fetch("/api/generate", { method: "POST", headers: { authorization: "Bearer " + JSON.parse(localStorage[k]).access_token }, body: JSON.stringify(x) }); return [r.status, await r.json()]; }, body);
 
@@ -129,7 +128,7 @@ await p.click("#menu"); await p.click('#tabs a[href="#video"]'); await p.waitFor
 assert.deepEqual(await p.locator(".found article a").evaluateAll(x => x.map(y => y.getAttribute("href").split("=")[0])), ["https://www.youtube.com/watch?v", "https://www.youtube.com/results?search_query"]);
 await p.click("#menu"); await p.click('#tabs a[href="#home"]'); await p.click(".check >> nth=0"); await p.waitForTimeout(200); await p.reload(); await p.waitForSelector(".dday"); assert(await p.isChecked(".check input >> nth=0"));
 
-const good = { kind: "plan", p: { major: "무역학부", company: "가", status: "1학년", hours: "5시간 이하" } }, n = asked.length;
+const good = { kind: "plan", p: { major: "무역학부", company: "가", status: "1학년" } }, n = asked.length;
 assert.deepEqual(await call(p, good), [429, { code: "limit" }], "one roadmap a day");
 assert.equal((await call(p, { kind: "constructor" }))[0], 400); assert.equal((await call(p, { ...good, p: {} }))[0], 400); assert.equal(asked.length, n);
 assert.equal((await fetch(url + "api/generate", { method: "POST", body: "{}" })).status, 401);

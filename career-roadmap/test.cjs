@@ -58,9 +58,12 @@ function fake(mode) {
     await next(p); assert.equal(await p.getAttribute("#f-major", "aria-invalid"), "true");
     await p.fill("#f-major", "무역학부"); await p.waitForSelector('[data-clip="port"] video');
     await p.fill("#f-company", "한국해양진흥공사"); await snap(p, "form-" + p.viewportSize().width); await fits(p, "form");
-    await next(p); await p.selectOption("#f-status", "1학년"); await p.fill("#f-region", "비밀동네"); await next(p);
+    await next(p); await p.selectOption("#f-status", "1학년"); await p.fill("#f-region", "비밀동네");
+    await p.fill("#f-grad", "내년"); await next(p); assert.equal(await p.getAttribute("#f-grad", "aria-invalid"), "true");
+    await p.locator("#f-grad").selectText(); await p.locator("#f-grad").pressSequentially("2029년 12월"); await p.press("#f-grad", "Tab"); assert.equal(await p.inputValue("#f-grad"), "2029-12", "no rewriting while typing");
+    for (const x of ["2029.2", "202902", "2029-2", "2029년 2월"]) { await p.fill("#f-grad", x); await p.press("#f-grad", "Tab"); assert.equal(await p.inputValue("#f-grad"), "2029-02", x); }
+    await snap(p, "dates-" + p.viewportSize().width); await next(p);
     await p.fill("#f-exp", "무역 발표 대회 대상"); await next(p);
-    await p.selectOption("#f-hours", "10~20시간"); await next(p);
   };
   for (const w of [1280, 375]) {
     const p = await open("ok", w, w === 375 ? 812 : 800);

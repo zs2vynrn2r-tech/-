@@ -317,11 +317,11 @@ const V = {
     const field = f => {
       const id = "f-" + f.k, hid = id + "-help";
       const at = { id, name: f.k, "aria-describedby": hid, "aria-required": f.req ? "true" : null, value: draft[f.k] || "", maxlength: f.long ? 1500 : 120, autocomplete: "off",
-        oninput: e => { draft[f.k] = e.target.value; if (f.k === "major") { clearTimeout(clipTimer); clipTimer = setTimeout(showClip, 400); } if (e.target.getAttribute("aria-invalid")) test(f); }, onblur: () => { if (draft[f.k]) test(f); } };
+        oninput: e => { draft[f.k] = e.target.value; if (f.k === "major") { clearTimeout(clipTimer); clipTimer = setTimeout(showClip, 400); } if (e.target.getAttribute("aria-invalid")) test(f, true); }, onblur: () => { if (draft[f.k]) test(f); } };
       let c;
       if (f.opts) { delete at.maxlength; c = h("select", at, h("option", { value: "" }, "고르기"), f.opts.map(o => h("option", { value: o }, o))); c.value = draft[f.k] || ""; }
       else if (f.long) c = h("textarea", { ...at, placeholder: f.ph });
-      else c = h("input", { ...at, type: f.type || "text", placeholder: f.ph });
+      else c = h("input", { ...at, type: "text", placeholder: f.ph });
       return h("div", { class: "field" }, h("label", { for: id }, f.label, f.req && h("span", {}, " (꼭 필요)")), c, h("p", { class: "help", id: hid }, f.help || ""),
         f.k === "major" && h("div", { id: "clip", "aria-live": "polite" }, draft.major?.trim() && clip(draft.major)));
     };
@@ -398,10 +398,11 @@ const V = {
 const TABS = [["home", "홈"], ["plan", "월별 계획"], ["study", "공부법"], ["cert", "자격증"], ["video", "영상"], ["orgs", "지원처"], ["essay", "자소서"], ["check", "체크리스트"], ["profile", "내 정보"]];
 
 // ---------- form actions ----------
-function test(f) {
-  const v = (draft[f.k] || "").trim();
-  const bad = f.req && !v ? `${f.label}: 비어 있다. ${f.opts ? "하나를 고른다." : "적어야 로드맵을 만들 수 있다."}` : f.type === "month" && v && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? "2029-02처럼 연도와 달을 적는다." : "";
-  const e = $("f-" + f.k), t = $("f-" + f.k + "-help");
+function test(f, typing) {
+  let v = (draft[f.k] || "").trim();
+  const e = $("f-" + f.k), t = $("f-" + f.k + "-help"), ym = f.month && /^(\d{4})\D*(0?[1-9]|1[0-2])\D*$/.exec(v);
+  if (ym && !typing) e.value = draft[f.k] = v = `${ym[1]}-${ym[2].padStart(2, "0")}`;   // 2029년 2월, 2029.2 and 202902 all count
+  const bad = f.req && !v ? `${f.label}: 비어 있다. ${f.opts ? "하나를 고른다." : "적어야 로드맵을 만들 수 있다."}` : f.month && v && !ym ? "2029년 2월처럼 연도와 달을 적는다." : "";
   if (bad) e.setAttribute("aria-invalid", "true"); else e.removeAttribute("aria-invalid");
   t.textContent = bad || f.help || ""; t.classList.toggle("bad", !!bad);
   return !bad;
