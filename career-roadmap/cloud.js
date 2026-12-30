@@ -4,7 +4,7 @@ if (!window.claude) {
   const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js";
   const SRI = "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p";
   const TEXT = {
-    limit: "오늘 만들 수 있는 횟수를 다 썼다. 내일 다시 만들 수 있다.",
+    limit: "오늘 만들 수 있는 횟수를 다 썼다. 내일 다시 할 수 있다.",
     full: "오늘 이 사이트에서 만들 수 있는 로드맵이 모두 찼다. 내일 다시 온다.",
     busy: "지금 이용자가 많다. 몇 분 뒤에 다시 시도한다.",
     session_expired: "로그인이 풀렸다. 페이지를 새로 열고 다시 로그인한다.",
@@ -17,13 +17,10 @@ if (!window.claude) {
     document.head.append(s);
   });
   const init = (async () => {
-    const back = new URLSearchParams(location.search);
     const [r] = await Promise.all([fetch("/api/config"), script()]);
     if (!r.ok) throw r.status === 503 ? "사이트 설정이 아직 끝나지 않았다." : "";
     const c = await r.json();
-    sb = supabase.createClient(c.url, c.key, { auth: { flowType: "pkce" } });
-    await session();   // finishes a Google sign-in that is coming back to this page
-    if (back.has("code") || back.has("error")) history.replaceState(null, "", location.pathname + location.hash);
+    sb = supabase.createClient(c.url, c.key);
   })().catch(e => { window.cloud.problem = typeof e === "string" && e || "사이트에 연결하지 못했다. 페이지를 새로 연다."; throw e; });
   init.catch(() => {});
 
@@ -32,7 +29,7 @@ if (!window.claude) {
       const s = await session();
       const at = s && localStorage.getItem("agreed");
       if (at) {   // keeps when the person agreed, once, beside their other rows
-        const { error } = await sb.from("docs").upsert({ user_id: s.user.id, key: "consent", body: { at, version: "2026-12-23" } }, { onConflict: "user_id,key", ignoreDuplicates: true });
+        const { error } = await sb.from("docs").upsert({ user_id: s.user.id, key: "consent", body: { at, version: "2026-12-30" } }, { onConflict: "user_id,key", ignoreDuplicates: true });
         if (!error) localStorage.removeItem("agreed");
       }
       return s?.user.id ?? null;
@@ -67,22 +64,15 @@ if (!window.claude) {
   };
   window.claude = { use: async n => { await init; return uses[n] || null; } };
 
-  const agreed = () => localStorage.setItem("agreed", new Date().toISOString());
   window.cloud = {
     problem: "",
-    async google() {
-      agreed();
-      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
-      if (error) throw { text: "구글 로그인을 열지 못했다. 이메일로 로그인한다." };
-    },
-    async sendCode(email) {
-      const { error } = await sb.auth.signInWithOtp({ email });
-      if (error) throw { text: error.status === 429 ? "코드를 너무 자주 요청했다. 1분 뒤에 다시 시도한다." : "코드를 보내지 못했다. 주소를 확인하고 다시 시도한다." };
-    },
-    async verify(email, token) {
-      agreed();
-      const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
-      if (error) throw { text: "코드가 맞지 않거나 시간이 지났다. 메일을 다시 확인하거나 이메일 고치기로 새 코드를 받는다." };
+    // The owner makes the accounts. Supabase wants an email address, so an ID becomes one that can never receive mail.
+    async signIn(id, password) {
+      localStorage.setItem("agreed", new Date().toISOString());
+      const { error } = await sb.auth.signInWithPassword({ email: id.includes("@") ? id : `${id}@user.example.com`, password });
+      if (!error) return;
+      localStorage.removeItem("agreed");
+      throw { text: error.status === 400 ? "아이디나 비밀번호가 맞지 않다. 받은 그대로 적었는지 확인한다." : error.status === 429 ? "너무 여러 번 시도했다. 몇 분 뒤에 다시 시도한다." : "연결하지 못했다. 잠시 뒤에 다시 시도한다." };
     },
     signOut: () => sb.auth.signOut({ scope: "local" }),
     footer(signed) {

@@ -69,7 +69,7 @@ main:focus { outline: none; }
 .pick { max-width: 22rem; }
 .films { align-items: start; }
 .films > :only-child, .films > :has(.points) { grid-column: 1 / -1; }
-.films h2 { font-size: 1.2rem; }
+.films h2, .films h3 { font-size: 1.2rem; }
 .points { list-style: none; padding: 0; margin-top: var(--space-sm); }
 .points li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--space-xs); padding-block: var(--space-2xs); }
 

@@ -9,16 +9,16 @@ create table public.docs (
 );
 alter table public.docs enable row level security;
 revoke all on public.docs from anon, authenticated;
-grant select, insert, update, delete on public.docs to authenticated;
+grant select, insert, update, delete on public.docs to authenticated, service_role;
 create policy "own rows" on public.docs for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
--- One row per person, day and step. "who" is a keyed hash of the email address, so that
--- deleting an account does not reset the daily limit. Rows of earlier days are deleted.
+-- One row per person, day and step. "who" is a keyed hash of the sign-in ID, so that
+-- making the same ID again does not reset the daily limit. Rows of earlier days are deleted.
 create table public.runs (
   day date not null,
   who text not null,
-  kind text not null check (kind in ('facts', 'plan', 'guide', 'days')),
+  kind text not null check (kind in ('facts', 'plan', 'guide', 'days', 'videos')),
   input text,
   tries int not null default 0,
   done boolean not null default false,
@@ -43,8 +43,8 @@ begin
     return jsonb_build_object('state', 'cached', 'result', r.result);
   end if;
   if r.tries >= 3
-    or (p_kind = 'days' and r.done)
-    or (p_kind <> 'days' and (select count(*) from public.runs where day = d and who = p_who and kind in ('plan', 'guide') and done) = 2)
+    or (p_kind in ('days', 'videos') and r.done)
+    or (p_kind not in ('days', 'videos') and (select count(*) from public.runs where day = d and who = p_who and kind in ('plan', 'guide') and done) = 2)
   then return '{"state":"limit"}'; end if;
   if (select coalesce(sum(tries), 0) from public.runs where day = d and kind = p_kind) >= p_total then
     return '{"state":"full"}';

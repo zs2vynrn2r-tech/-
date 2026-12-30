@@ -15,7 +15,12 @@ function fake(mode) {
     set: async v => { if (mode === "readonly") throw { code: "invalid_argument" }; store[p] = v; sessionStorage.db = JSON.stringify(store); },
     delete: async () => { delete store[p]; sessionStorage.db = JSON.stringify(store); } });
   const days = from => Array.from({ length: 14 }, (_, i) => ({ date: d(from + i), tasks: i % 7 === 6 ? [] : [{ t: "ADsP 1과목 1시간", how: ["40분 정독하며 키워드를 적는다", "20분 책을 덮고 말해 본다"] }, { t: "경제 기사 1개 읽기", how: [] }] }));
-  const sample = async () => {};
+  const sample = async (q, o) => {
+    prompts.push({ q, web: !!o.webSearch, videos: true });
+    if (sessionStorage.stopAt && q.includes(sessionStorage.stopAt)) throw { code: "rate_limited" };
+    return { truncated: false, sources: [{ url: "https://m.youtube.com/watch?app=desktop&v=abcdefghij1", title: "x" }],
+      text: "찾았다. " + JSON.stringify({ words: ["선박금융 하는 일"], videos: [{ url: "https://www.youtube.com/watch?v=abcdefghij1", title: "선박금융 직무 이야기 <img src=x onerror=window.hacked=1>", ch: "채널", topic: "하는 일", about: "하루 일과를 말한다.", why: "직무를 알 수 있다." }, { url: "https://youtu.be/zzzzzzzzzzz", title: "주소를 지어낸 영상", ch: "채널" }] }) };
+  };
   sample.limits = async () => ({ webSearch: true });
   sample.json = async (q, o) => {
     prompts.push({ q, web: !!o.webSearch });
@@ -63,7 +68,7 @@ function fake(mode) {
     await fill(p); await p.waitForSelector(".jobs"); await snap(p, "working-" + w);
     await p.waitForSelector(".dday"); await snap(p, "home-" + w); await fits(p, "home");
     const web = (await p.evaluate(() => window.prompts)).filter(x => x.web);
-    assert(web.length === 1 && !web[0].q.includes("비밀동네") && !web[0].q.includes("대회"), "private answers must stay out of the web search prompt");
+    assert(web.length === 2 && web[1].q.includes("ADsP, 한능검") && !web[1].q.includes("비밀동네") && !web[1].q.includes("대회") && !web[0].q.includes("비밀동네") && !web[0].q.includes("대회"), "private answers must stay out of the web search prompt");
     await p.click(".check >> nth=0"); await p.waitForSelector("text=/하루 할 일 \\d+개 중 1개/"); assert.equal(await p.locator("#tally progress").evaluate(e => e.value), 1);
     await p.click(".switch"); assert(!await p.isVisible(".tasks .check >> nth=0")); await p.click(".switch"); assert(await p.isVisible(".tasks .check >> nth=0"));
     assert.deepEqual(await p.locator(".lanes .badge").allTextContents(), ["확정", "추정"]);
@@ -72,7 +77,8 @@ function fake(mode) {
     for (const t of ["plan", "study", "cert", "video", "orgs", "essay", "check", "profile"]) { await tab(p, t); await p.waitForSelector(`#tabs a[href="#${t}"][aria-current]`, { state: "attached" }); await snap(p, `${t}-${w}`); await fits(p, t); }
     await tab(p, "video"); await p.waitForSelector("text=물류관리사 하나면");
     assert.deepEqual(await p.locator('optgroup[label="내 로드맵"] option').allTextContents(), ["무역, 물류, 해운", "ADsP", "한국사능력검정"]);
-    await p.selectOption("#topic", "sqld"); await p.waitForSelector("text=아직 요약하지 않은"); assert.equal(await p.locator(".films article").count(), 1);
+    await p.selectOption("#topic", "sqld"); await p.waitForSelector("text=아직 요약하지 않은"); assert.equal(await p.locator(".field.pick + .films article").count(), 1);
+    assert.deepEqual(await p.locator(".found article a").evaluateAll(a => a.map(x => x.getAttribute("href").split("=")[0])), ["https://www.youtube.com/watch?v", "https://www.youtube.com/results?search_query"], "only an address from the search is linked");
     await tab(p, "orgs"); await p.waitForSelector('#tabs a[href="#orgs"][aria-current]', { state: "attached" });
     assert.equal(await p.locator("main a").count(), 1); assert(!await p.evaluate(() => window.hacked), "markup in results must stay text");
     await tab(p, "profile"); await p.waitForSelector("#f-major"); assert.equal(await p.inputValue("#f-major"), "무역학부");
@@ -92,6 +98,11 @@ function fake(mode) {
   await p.evaluate(() => { sessionStorage.stopAt = ""; }); await p.click("text=이어서 만들기"); await p.waitForSelector("td >> text=ADsP");
   assert.equal((await p.evaluate(() => window.prompts)).filter(x => x.web || x.q.includes('"months"')).length, 0, "only the missing part is made");
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
+  // a career outside every list, and a limit while looking for videos
+  await tab(p, "video"); await p.evaluate(() => { sessionStorage.stopAt = "유튜브"; }); await p.click("text=내 진로에 맞는 영상 찾기"); await p.waitForSelector(".found [role=alert] >> text=사용 한도"); await snap(p, "video-none");
+  await p.evaluate(() => { sessionStorage.stopAt = ""; for (const k of ["db"]) sessionStorage[k] = sessionStorage[k].replaceAll("무역학부", "장례지도과"); }); await p.reload(); await p.waitForSelector(".found");
+  assert.equal(await p.locator('optgroup[label="내 로드맵"] option', { hasText: "인문" }).count(), 0, "an unknown major is not filed under another field");
+  await p.click("text=내 진로에 맞는 영상 찾기"); await p.waitForSelector("text=선박금융 직무 이야기"); assert((await p.evaluate(() => window.prompts.at(-1).q)).includes("전공: 장례지도과"));
   for (const [k, n, , vs] of VIDEOS) for (const v of vs) {
     const [m, s] = v.len.split(":").map(Number); assert(n && /^[\w-]{11}$/.test(v.id) && v.title && v.ch, k);
     if (v.points) assert(v.who && v.points.every(([t, x], i, a) => t < m * 60 + s && x && (!i || t > a[i - 1][0])), "summary: " + v.id);

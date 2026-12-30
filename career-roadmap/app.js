@@ -1,6 +1,6 @@
 "use strict";
 {
-const { iso, parse, addDays, today, isDay, STEPS, FIELDS, O, cleanDays, cleanPlan, cleanGuide, cleanFacts, PROMPTS } = Roadmap;
+const { iso, parse, addDays, today, isDay, STEPS, FIELDS, O, cleanDays, cleanPlan, cleanGuide, cleanFacts, cleanVideos, PROMPTS } = Roadmap;
 const cloud = window.cloud;   // set by cloud.js on the site with its own sign-in; absent on claude.ai
 
 // ---------- small helpers ----------
@@ -136,12 +136,25 @@ async function addGuide(p, facts, now, o) {
   save("roadmap", map);
   try { localStorage.removeItem(lkey("facts")); } catch {}
 }
+// The visitor's own Claude looks for videos, so a career nobody planned for gets its own list.
+async function addVideos(p, now, o) {
+  const certs = map.certs.map(c => c.name).slice(0, 4);
+  let found;
+  if (cloud) found = await sample.run("videos", { p, certs }, o);
+  else {
+    const { text, sources } = await sample(PROMPTS.videos({ p, certs, now }), { ...o, webSearch: true });
+    try { found = cleanVideos(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)), sources); } catch { throw { code: "invalid_json" }; }
+  }
+  if (!found.videos.length && !found.words.length) throw { code: "empty" };
+  map.found = { day: now, ...found };
+  save("roadmap", map);
+}
 const finished = () => job.rows.filter(r => !["대기", "진행 중"].includes(r[1])).length;
 async function build() {
   if (job) return;
   const p = profile, now = today(), ctl = new AbortController(), o = { signal: ctl.signal };
   jobErr = ""; say("");
-  job = { ctl, rows: [["채용 정보 찾기", "진행 중"], ["일정 짜기", "대기"], ["공부법과 지원처 정리", "대기"]] };
+  job = { ctl, rows: [["채용 정보 찾기", "진행 중"], ["일정 짜기", "대기"], ["공부법과 지원처 정리", "대기"], ["내 진로에 맞는 영상 찾기", "대기"]] };
   const mark = (i, t) => {   // patch the row, so the clip on this screen keeps playing
     job.rows[i][1] = t;
     const cell = document.querySelectorAll(".jobs li span:last-child")[i];
@@ -166,6 +179,12 @@ async function build() {
     save("roadmap", map); save("checks", { rid: map.id, done });
     mark(1, "끝"); mark(2, "진행 중");
     await addGuide(p, facts, now, o);
+    mark(2, "끝");
+    if (await canSearch()) {
+      mark(3, "진행 중");
+      // The roadmap is whole by now, so a failed search only leaves a button on the videos tab.
+      try { await addVideos(p, now, o); } catch { say("로드맵은 다 만들었다. 내 진로에 맞는 영상은 영상 탭에서 이어서 찾는다."); }
+    }
   } catch (e) {
     ctl.abort();
     jobErr = e?.code === "cancelled" ? "만들기를 멈췄다. 끝난 단계는 저장되어 있다." : errText(e);
@@ -191,6 +210,10 @@ const restOfGuide = () => extend(async o => {
   let facts = [];
   if (await canSearch()) try { facts = await findFacts(profile, today(), o); } catch (e) { if (STOP.includes(e?.code)) throw e; }
   await addGuide(profile, facts, today(), o);
+});
+const moreVideos = () => extend(async o => {
+  if (!await canSearch()) throw { text: "이 계정에서는 웹 검색을 쓸 수 없다. 아래 검색어로 유튜브에서 직접 찾는다." };
+  await addVideos(profile, today(), o);
 });
 // The daily plan covers a week at a time; this writes the next one.
 const nextDays = () => extend(async o => {
@@ -235,6 +258,20 @@ const film = v => {
     v.points ? [h("p", {}, v.who), h("ul", { class: "points" }, v.points.map(([s, t]) => h("li", {}, out(`${url}&t=${s}s`, stamp(s)), h("span", {}, t))))]
       : h("p", { class: "help" }, "아직 요약하지 않은 영상이다. 제목과 채널을 보고 골랐다."));
 };
+const tubeSearch = q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+function foundVideos() {
+  const f = map.found, out = (href, t) => h("a", { href, target: "_blank", rel: "noopener" }, t);
+  const words = f?.words.length ? f.words : [`${map.major} 취업`, profile.role && `${profile.role} 하는 일`, `${map.company} 합격 후기`].filter(Boolean);
+  return h("section", { class: "stack found" }, h("h2", {}, `${profile.role || map.major} 준비에 맞춰 찾은 영상`),
+    f?.videos.length > 0 && [h("div", { class: "two films" }, f.videos.map(v => h("article", { class: "card" },
+        h("h3", {}, out(v.id ? `https://www.youtube.com/watch?v=${v.id}` : tubeSearch(`${v.title} ${v.ch}`), v.title)),
+        h("p", { class: "muted" }, [v.ch, v.topic].filter(Boolean).join(", ")), v.about && h("p", {}, v.about), v.why && h("p", {}, "고른 이유: ", v.why),
+        !v.id && h("p", { class: "help" }, "영상 주소를 확인하지 못해서 유튜브 검색으로 연결한다.")))),
+      h("p", { class: "help" }, `${dayName(f.day)}에 Claude가 웹에서 찾았다. 설명은 검색 결과에 나온 내용만 정리한 것이고, 영상 전체를 보고 요약한 것이 아니다.`)],
+    !(cloud && f?.day === today()) && h("div", { class: "row" }, h("button", { type: "button", class: f ? "btn" : "btn main", disabled: !!job, onclick: moreVideos }, job ? "영상을 찾는 중" : f ? "영상 다시 찾기" : "내 진로에 맞는 영상 찾기"), job && btn("그만두기", () => job?.ctl.abort())),
+    jobErr && h("p", { role: "alert" }, jobErr),
+    h("p", {}, "유튜브에서 직접 찾기: ", words.flatMap((w, i) => [i ? ", " : "", out(tubeSearch(w), w)])));
+}
 // The person's own field and certificates come first in the list.
 function videos(mine = []) {
   const box = h("div", { class: "two films" }), show = k => box.replaceChildren(...VIDEOS.find(t => t[0] === k)[3].map(film));
@@ -247,7 +284,8 @@ function videos(mine = []) {
 }
 function myVideos() {
   const words = [...(map.certs || []), ...(map.exam || [])].map(c => c.name).concat(map.deadlines.map(d => d.what)).join("\n");
-  return VIDEOS.filter(t => t[2] ? t[2].test(words) : t[0] === clipFor(map.major)[0]);
+  const [field, , known] = clipFor(map.major);   // an unknown major has a clip but no field
+  return VIDEOS.filter(t => t[2] ? t[2].test(words) : known && t[0] === field);
 }
 
 // ---------- screens ----------
@@ -292,14 +330,14 @@ const V = {
       head(s.title, step === 0 ? "아는 만큼만 적어도 된다. 적을수록 계획이 나에게 맞는다." : ""),
       s.fields.map(field),
       step === 2 && h("p", { class: "help" }, "주민등록번호, 전화번호, 집 주소는 필요 없으니 쓰지 않는다."),
-      last && h("p", { class: "help" }, "답변은 로드맵을 만들 때 Claude에 전달된다. 웹 검색에는 전공, 기업, 하고 싶은 일만 쓴다. 만드는 데 몇 분 걸리고 ", cloud ? "하루에 한 번 만들 수 있다." : "내 Claude 사용량을 쓴다.", map && " 새로 만들면 지금 로드맵과 체크 표시는 바뀐다."),
+      last && h("p", { class: "help" }, "답변은 로드맵을 만들 때 Claude에 전달된다. 웹 검색에는 전공, 기업, 하고 싶은 일, 추천한 자격증 이름만 쓴다. 만드는 데 몇 분 걸리고 ", cloud ? "하루에 한 번 만들 수 있다." : "내 Claude 사용량을 쓴다.", map && " 새로 만들면 지금 로드맵과 체크 표시는 바뀐다."),
       h("div", { class: "row" },
         step > 0 && btn("이전", () => { step--; render(true); }),
         h("button", { type: "submit", class: "btn main", disabled: !!job }, last ? (map ? "로드맵 다시 만들기" : "로드맵 만들기") : "다음")),
       profile && h("div", { class: "row" },
         btn("내 정보 모두 지우기", () => $("wipe").showModal()),
         h("dialog", { id: "wipe", class: "modal", "aria-labelledby": "wipe-t" }, h("h2", { id: "wipe-t" }, "모두 지울까요?"),
-          h("p", {}, `답변, 로드맵, 체크 표시${cloud ? ", 로그인 계정" : ""}를 모두 지운다. 되돌릴 수 없다.`),
+          h("p", {}, `답변, 로드맵, 체크 표시를 모두 지운다. 되돌릴 수 없다.${cloud ? " 아이디는 남는다. 아이디도 지우려면 운영자에게 말한다." : ""}`),
           h("div", { class: "row" }, btn("그대로 두기", () => $("wipe").close()), btn("모두 지우기", () => { $("wipe").close(); wipe(); })))));
   },
 
@@ -351,7 +389,7 @@ const V = {
     h("div", { class: "two" }, map.orgs.map(o => h("section", { class: "card" }, h("h2", {}, o.name), h("p", {}, o.fit),
       h("dl", {}, [["전형", o.process], ["시기", o.season], ["확인", o.check]].filter(x => x[1]).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)]))))),
     h("section", {}, h("h2", {}, "찾아본 자료"), map.sources.length ? h("ul", {}, map.sources.map(s => h("li", {}, h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.title)))) : none("웹에서 확인한 자료 없이 만들었다. 시기와 전형은 공고에서 꼭 확인한다."))),
-  video: () => h("div", { class: "stack" }, banner("study", h("h1", {}, "영상"), h("p", {}, "내 전공과 자격증에 맞는 유튜브 영상을 골랐다.")), videos(myVideos())),
+  video: () => h("div", { class: "stack" }, banner("study", h("h1", {}, "영상"), h("p", {}, "전공, 하고 싶은 일, 자격증에 맞는 유튜브 영상을 모았다.")), foundVideos(), h("h2", {}, "미리 골라 둔 영상"), videos(myVideos())),
   essay: () => h("div", { class: "stack" }, banner("essay", h("h1", {}, "자소서")),
     map.essays.length ? map.essays.map(e => h("section", { class: "card" }, h("h2", {}, e.q), h("p", {}, e.use), h("ul", { style: "margin-top:var(--space-xs)" }, e.how.map(x => h("li", {}, x))))) : none("정리된 질문이 없다.")),
   check: () => h("div", { class: "stack" }, head("체크리스트", "직접 확인하고 준비할 것들이다."),
@@ -390,31 +428,29 @@ async function wipe() {
   go("home");
 }
 
-// ---------- signing in by email code or Google (own site only) ----------
-const login = { email: "", agree: false, sent: false, busy: false, msg: "" };
-async function tryLogin(fn) {
-  if (!login.agree) { login.msg = "개인정보 수집과 이용에 동의해야 시작할 수 있다."; render(); return $("agree").focus(); }
-  login.busy = true; login.msg = ""; render();
-  try { await fn(); } catch (e) { login.msg = e?.text || "연결하지 못했다. 잠시 뒤에 다시 시도한다."; }
+// ---------- signing in with the ID and password the owner handed out (own site only) ----------
+const login = { id: "", agree: false, busy: false, msg: "" };
+async function cloudSignIn(e) {
+  e.preventDefault();
+  const password = $("password").value;
+  login.id = $("login-id").value.trim();
+  login.msg = !login.id || !password ? "아이디와 비밀번호를 모두 적는다." : !login.agree ? "개인정보 수집과 이용에 동의해야 시작할 수 있다." : "";
+  if (login.msg) { render(); $("password").value = password; return $(!login.id ? "login-id" : !password ? "password" : "agree").focus(); }
+  login.busy = true; render();
+  try { await cloud.signIn(login.id, password); await connect(); } catch (x) { login.msg = x?.text || "연결하지 못했다. 잠시 뒤에 다시 시도한다."; }
   login.busy = false; render();
 }
-const sendCode = () => tryLogin(async () => { await cloud.sendCode(login.email.trim()); login.sent = true; });
 function cloudLogin() {
   if (cloud.problem && booted) return h("p", { role: "alert" }, cloud.problem);
-  const off = login.busy || !booted;
-  const form = (id, label, value, attrs, text, go) => h("form", { class: "stack login", novalidate: true, onsubmit: e => { e.preventDefault(); go($(id).value); } },
-    h("div", { class: "field" }, h("label", { for: id }, label), h("input", { id, value, ...attrs })),
-    h("div", { class: "row" }, h("button", { type: "submit", class: "btn main", disabled: off }, text),
-      login.sent && btn("이메일 고치기", () => { login.sent = false; login.msg = ""; render(); })));
-  return [
+  const field = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("input", { id, name: id, maxlength: 200, ...attrs }));
+  return h("form", { class: "stack login", novalidate: true, onsubmit: cloudSignIn },
+    field("login-id", "아이디", { value: login.id, autocomplete: "username", autocapitalize: "none", spellcheck: "false" }),
+    field("password", "비밀번호", { type: "password", autocomplete: "current-password" }),
     h("label", { class: "check" }, h("input", { id: "agree", type: "checkbox", checked: login.agree, onchange: e => { login.agree = e.target.checked; } }),
       h("span", {}, "만 14세 이상이고 ", h("a", { href: "privacy.html", target: "_blank", rel: "noopener" }, "개인정보 수집과 이용, 국외 이전"), "에 동의한다.")),
-    login.sent
-      ? form("code", `${login.email}로 보낸 숫자 코드`, "", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 10 }, "로그인", v => tryLogin(async () => { await cloud.verify(login.email.trim(), v.replace(/\D/g, "")); await connect(); login.sent = false; }))
-      : [h("button", { type: "button", class: "btn", disabled: off, onclick: () => tryLogin(cloud.google) }, "구글로 계속하기"),
-        form("email", "이메일", login.email, { type: "email", autocomplete: "email", maxlength: 200 }, "이메일로 코드 받기", v => { login.email = v; if (/^\S+@\S+\.\S+$/.test(v.trim())) sendCode(); else { login.msg = "이메일 주소를 확인한다."; render(); } })],
+    h("div", { class: "row" }, h("button", { type: "submit", class: "btn main", disabled: login.busy || !booted }, "로그인")),
     login.msg && h("p", { role: "alert" }, login.msg),
-    h("p", { class: "help" }, "비밀번호는 만들지 않는다. 답변은 나만 볼 수 있게 저장한다.")];
+    h("p", { class: "help" }, "아이디와 비밀번호는 사이트 운영자에게 받는다."));
 }
 
 // ---------- signing in and moving around ----------

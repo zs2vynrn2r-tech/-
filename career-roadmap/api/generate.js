@@ -4,15 +4,20 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import "../shared.js";
 
-const { PROMPTS, FIELDS, S, L, O, isDay, addDays, cleanProfile, cleanFacts, cleanPlan, cleanGuide, cleanDays } = globalThis.Roadmap;
-const CLEAN = { facts: x => ({ facts: cleanFacts(x) }), plan: cleanPlan, guide: cleanGuide, days: x => ({ days: cleanDays(O(x).days) }) };
-const FULL = { facts: x => x.facts.length, plan: x => x.months.length && x.days.length, guide: x => x.orgs.length, days: x => x.days.length };
+const { PROMPTS, FIELDS, S, L, O, isDay, addDays, cleanProfile, cleanFacts, cleanPlan, cleanGuide, cleanDays, cleanVideos } = globalThis.Roadmap;
+const CLEAN = { facts: x => ({ facts: cleanFacts(x) }), plan: cleanPlan, guide: cleanGuide, days: x => ({ days: cleanDays(O(x).days) }), videos: cleanVideos };
+const FULL = { facts: x => x.facts.length, plan: x => x.months.length && x.days.length, guide: x => x.orgs.length, days: x => x.days.length, videos: x => x.videos.length || x.words.length };
+const SEARCHES = ["facts", "videos"];
 const fail = (status, code) => Response.json({ code }, { status });
 const koreaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+
+// Every page address the web search handed back, wherever in the answer its block sits.
+const found = x => Array.isArray(x) ? x.flatMap(found) : x && typeof x === "object" ? [...(x.type === "web_search_result" ? [{ url: x.url }] : []), ...Object.values(x).flatMap(found)] : [];
 
 async function askClaude(prompt, search, signal) {
   const claude = new Anthropic({ maxRetries: 1 });
   const messages = [{ role: "user", content: prompt }];
+  const sources = [];
   let container;
   for (let turn = 0; turn < 4; turn++) {
     const m = await claude.beta.messages.stream({
@@ -25,11 +30,12 @@ async function askClaude(prompt, search, signal) {
       messages,
     }, { signal }).finalMessage();
     console.log(JSON.stringify({ model: m.model, stop: m.stop_reason, usage: m.usage }));   // cost check, no personal data
+    sources.push(...found(m.content));
     if (m.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: m.content }); container = m.container?.id ?? container; continue; }
     if (m.stop_reason === "refusal") throw { code: "refused" };
     if (m.stop_reason !== "end_turn") throw { code: "invalid_json" };
     const text = m.content.filter(b => b.type === "text").map(b => b.text).join("");
-    try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw { code: "invalid_json" }; }
+    try { return [JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)), sources]; } catch { throw { code: "invalid_json" }; }
   }
   throw { code: "invalid_json" };
 }
@@ -48,10 +54,10 @@ export async function POST(request) {
   const { kind } = body;
 
   if (kind === "leave") {
-    // The hash and today's count stay until the next day; everything written for the person goes now.
+    // The ID and today's count stay, because the owner hands out the IDs; everything written for the person goes now.
     const wiped = await db.from("runs").update({ input: null, result: null }).eq("who", who);
     if (wiped.error) return fail(500, "unavailable");
-    const gone = await db.auth.admin.deleteUser(user.id);   // docs go with the account
+    const gone = await db.from("docs").delete().eq("user_id", user.id);
     return gone.error ? fail(500, "unavailable") : Response.json({});
   }
   if (!Object.hasOwn(CLEAN, kind)) return fail(400, "bad_request");
@@ -63,6 +69,7 @@ export async function POST(request) {
     if (!isDay(from) || from < addDays(now, -1) || from > addDays(now, 60)) return fail(400, "bad_request");
     Object.assign(args, { map, from, left: L(body.left, 12) });
   }
+  if (kind === "videos") args.certs = L(body.certs, 4, 60);
   const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex");
   if (kind === "plan" || kind === "guide") {
     // Search results come from the server's own copy, not from the browser.
@@ -76,7 +83,7 @@ export async function POST(request) {
   if (turn.state !== "go") return fail(429, turn.state);
 
   try {
-    const result = CLEAN[kind](await askClaude(PROMPTS[kind](args), kind === "facts", AbortSignal.timeout(285000)));
+    const result = CLEAN[kind](...await askClaude(PROMPTS[kind](args), SEARCHES.includes(kind), AbortSignal.timeout(285000)));
     if (!FULL[kind](result) && kind !== "facts") throw { code: "empty" };
     const kept = await db.from("runs").update({ done: true, result }).eq("who", who).eq("kind", kind).eq("input", input);
     if (kept.error) console.error("keep", kept.error.message);
