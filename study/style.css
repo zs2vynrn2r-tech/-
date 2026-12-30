@@ -39,6 +39,14 @@ h1 { margin: 0 0 8px; }
 .badge { margin-left: 8px; }
 .badge.bad { background: var(--surface-2); color: var(--danger); }
 .wide { margin-top: 12px; }
+.omr div { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.omr div:nth-child(5n) { margin-bottom: 12px; }
+.omr b { width: 32px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.omr button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: 99px; background: none; }
+.omr button[aria-pressed=true] { border-color: var(--text-1); background: var(--text-1); color: var(--bg); }
+.omr .bad b { color: var(--danger); font-weight: 700; }
+.omr .bad { box-shadow: inset 3px 0 0 var(--danger); }
+textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text-1); font: inherit; font-size: 16px; }
 .chapter { display: grid; gap: 8px; width: 100%; margin-bottom: 12px; background: none; text-align: left; }
 .chapter strong { color: var(--text-1); font-size: 16px; }
 .concepts { margin: 0; }

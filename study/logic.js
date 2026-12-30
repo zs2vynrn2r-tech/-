@@ -14,7 +14,7 @@ function queue(questions, progress, wrongOnly) {
 // 오늘(이 기기 시간) 푼 문제 수와 맞힌 수. 같은 문제는 마지막 결과 한 번만 센다.
 function today(progress, now = Date.now()) {
   const day = new Date(now).toDateString();
-  const done = Object.entries(progress).filter(([k, v]) => k[0] !== '@' && k[0] !== '#' && new Date(v[1]).toDateString() === day).map(e => e[1]);
+  const done = Object.entries(progress).filter(([k, v]) => !'@#!'.includes(k[0]) && new Date(v[1]).toDateString() === day).map(e => e[1]);
   return { total: done.length, right: done.filter(v => v[0] === 1).length };
 }
 // 공부한 날은 '@2026-12-30': [푼 횟수, 시각] 으로 남긴다. (문제 기록은 마지막 시각만 남아 달력에 못 쓴다)
@@ -38,4 +38,14 @@ function lastDays(progress, n, now = Date.now()) {
     return { date: d, count: progress[dayKey(d)]?.[0] || 0 };
   });
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays };
+// 정답표 글자에서 숫자만 뽑는다. 문항 수와 보기 범위가 맞지 않으면 null.
+function parseKey(text, count, choices) {
+  const digits = text.replace(/[①②③④⑤]/g, c => '①②③④⑤'.indexOf(c) + 1).replace(/[\s,./|-]/g, '');
+  return new RegExp(`^[1-${choices}]{${count}}$`).test(digits) ? digits : null;
+}
+// marks: 고른 답 ('0'은 안 고름)
+function grade(marks, key) {
+  const wrong = [...key].flatMap((answer, i) => marks[i] === answer ? [] : [i + 1]);
+  return { right: key.length - wrong.length, wrong };
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade };

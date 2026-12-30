@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 for (const [text, choices, why] of all) assert(text && why && new Set(choices).size === 4, text);
@@ -21,4 +21,10 @@ for (const c of Object.values(CHAPTERS).flat()) {
   assert.strictEqual(new Set(c.terms.map(t => t[0])).size, c.terms.length, c.name + ' 용어 중복');
 }
 assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 0, right: 0 });
+assert.strictEqual(parseKey('①②, 3 4\n5', 5, 5), '12345');
+assert.strictEqual(parseKey('12345', 5, 4), null);
+assert.strictEqual(parseKey('1234', 5, 5), null);
+assert.strictEqual(parseKey('1234a', 5, 5), null);
+assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
+assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

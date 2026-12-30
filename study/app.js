@@ -130,10 +130,79 @@ function home() {
     const actions = el('div', '', 'actions');
     actions.append(btn('챕터 공부', 'btn primary', () => { subject = name; chapters(); }), btn('섞어 10문제', 'btn', () => { subject = name; start(); }));
     if (wrong) actions.append(btn(`오답 ${wrong}`, 'btn', () => { subject = name; start(wrongOf(name)); }));
+    if (name === '한능검') actions.append(btn('기출 채점', 'btn', () => omr()));
     card.append(icon, info, actions);
     return card;
   });
   show('home', goal, ...cards);
+}
+
+// 기출 채점: 문제지는 공식 사이트에서 따로 열고, 여기서는 고른 답과 정답표만 다룬다. 문제 원문은 저장하지 않는다.
+const COUNT = 50;
+function omr(level = '심화', round = '') {
+  const choices = level === '심화' ? 5 : 4;
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 홈', 'text', home), el('strong', '기출 채점'), el('span', ''));
+  const roundInput = el('input', '');
+  roundInput.type = 'number';
+  roundInput.min = 1;
+  roundInput.max = 999;
+  roundInput.value = round;
+  roundInput.placeholder = '회차 (예: 73)';
+  roundInput.setAttribute('aria-label', '회차');
+  roundInput.onchange = () => omr(level, roundInput.value);
+  const source = el('p', '문제지와 정답표: ');
+  const link = el('a', '국사편찬위원회 한국사능력검정시험');
+  link.href = 'https://www.historyexam.go.kr/';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  source.append(link);
+  const top = [head, source, segmented(['심화', '기본'], level, l => omr(l, roundInput.value), '시험 종류'), roundInput];
+  const id = `!${level}:${Number(round)}`;
+  if (!(Number.isInteger(Number(round)) && round >= 1 && round <= 999)) return show('omr', ...top, empty('회차를 먼저 넣어 주세요', '회차마다 답이 따로 저장됩니다.'));
+
+  const draft = `omr:${session.user}:${id}`, saved = progress[id];
+  const marks = (store(draft) || saved?.[2] || '0'.repeat(COUNT)).split('');
+  const sheet = el('div', '', 'omr');
+  const rows = marks.map((mark, i) => {
+    const row = el('div', '');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', `${i + 1}번`);
+    row.append(el('b', i + 1));
+    for (let c = 1; c <= choices; c++) {
+      const b = btn(c, '', () => {
+        marks[i] = marks[i] === String(c) ? '0' : String(c);
+        store(draft, marks.join(''));
+        for (const other of row.querySelectorAll('button')) other.setAttribute('aria-pressed', other.textContent === marks[i]);
+      });
+      b.setAttribute('aria-pressed', mark === String(c));
+      row.append(b);
+    }
+    sheet.append(row);
+    return row;
+  });
+  const key = el('textarea', '');
+  key.rows = 3;
+  key.value = saved?.[3] || '';
+  key.placeholder = `정답 ${COUNT}개를 순서대로 (예: 3 1 4 2 …)`;
+  key.setAttribute('aria-label', '정답표');
+  const out = el('div', '', 'card');
+  out.hidden = true;
+  out.setAttribute('role', 'status');
+  const mark = () => {
+    const answers = parseKey(key.value, COUNT, choices);
+    out.hidden = false;
+    if (!answers) return out.replaceChildren(el('p', `정답표는 1~${choices} 숫자 ${COUNT}개여야 합니다. 지금 넣은 내용을 확인해 주세요.`));
+    const { right, wrong } = grade(marks.join(''), answers);
+    rows.forEach((r, i) => r.classList.toggle('bad', wrong.includes(i + 1)));
+    out.replaceChildren(el('h2', `${COUNT}문제 중 ${right}문제 맞힘`),
+      el('p', wrong.length ? '틀린 번호: ' + wrong.map(n => `${n}번(정답 ${answers[n - 1]})`).join(', ') : '모두 맞혔습니다.'),
+      el('small', '배점이 문항마다 달라 점수가 아니라 맞힌 개수로 보여 줍니다.'));
+    progress[id] = [right, Date.now(), marks.join(''), answers];
+    store('progress:' + session.user, progress);
+    sync();
+  };
+  show('omr', ...top, el('h2', '1. 내 답 표시'), sheet, el('h2', '2. 정답표 넣기'), key, btn('채점하기', 'btn primary wide', mark), out);
 }
 
 const cardKey = term => `#${subject}:${term}`;
