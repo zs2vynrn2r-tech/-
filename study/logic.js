@@ -45,6 +45,8 @@ function paperUrl(level, round) {
   const [code, rounds] = PAPERS[level];
   return rounds.split(' ').includes(String(round)) ? `https://www.historyexam.go.kr/web/qbank/past?level=${code}&time=${round}` : null;
 }
+// 허락받아 게시한 회차 PDF (make-papers.py). 공식 사이트에 공개된 회차와 같다.
+const paperPdf = (level, round) => paperUrl(level, round) && `papers/${PAPERS[level][0]}-${round}.pdf`;
 // marks: 고른 답 ('0'은 안 고름)
 function grade(marks, key) {
   const wrong = [...key].flatMap((answer, i) => marks[i] === answer ? [] : [i + 1]);
@@ -56,4 +58,4 @@ function examScore(level, marks, key, scores) {
   const step = points >= 80 ? 0 : points >= 70 ? 1 : points >= 60 ? 2 : -1;
   return { points, rank: step < 0 ? '불합격' : `${(level === '심화' ? 1 : 4) + step}급` };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl };
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf };

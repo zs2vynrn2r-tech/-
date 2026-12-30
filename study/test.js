@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -45,4 +45,6 @@ assert.deepStrictEqual(merge({ 'DIKW?': [1, 1], '!ADsP:1': [1, 1] }, {}), { 'DIK
 assert.strictEqual(paperUrl('심화', 80), 'https://www.historyexam.go.kr/web/qbank/past?level=1&time=80');
 assert.strictEqual(paperUrl('기본', 79), 'https://www.historyexam.go.kr/web/qbank/past?level=3&time=79');
 assert.strictEqual(paperUrl('기본', 80), null);
+assert.strictEqual(paperPdf('기본', 79), 'papers/3-79.pdf');
+assert.strictEqual(paperPdf('기본', 80), null);
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

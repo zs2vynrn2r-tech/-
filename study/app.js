@@ -150,7 +150,7 @@ function omr(exam, level = '심화', round = '') {
   roundInput.value = round;
   roundInput.setAttribute('aria-label', '회차');
   roundInput.onchange = () => omr(exam, level, roundInput.value);
-  const source = el('p', '국사편찬위원회 공개 정답으로 채점합니다.');
+  const source = el('p', '국사편찬위원회 공개 정답으로 채점합니다. 문제 출처: 국사편찬위원회 한국사능력검정시험.');
   const paper = el('a', '', 'btn wide paper');
   if (round) {
     const url = paperUrl(level, Number(round));
@@ -159,7 +159,14 @@ function omr(exam, level = '심화', round = '') {
     paper.target = '_blank';
     paper.rel = 'noopener';
   }
-  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(round ? [paper] : [])];
+  const pdf = el('a', '', 'btn primary wide paper');
+  if (round && paperUrl(level, Number(round))) {
+    pdf.textContent = `제${round}회 ${level} PDF 열기${level === '기본' && round === '71' ? ' (24번 없음)' : ''}`;
+    pdf.href = paperPdf(level, Number(round));
+    pdf.target = '_blank';
+    pdf.rel = 'noopener';
+  }
+  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(pdf.href ? [pdf] : []), ...(round ? [paper] : [])];
   const id = `!${level}:${Number(round)}`;
   if (!round) return show('omr', ...top, empty('회차를 먼저 골라 주세요', '회차마다 답이 따로 저장됩니다.'));
 
