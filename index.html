@@ -10,7 +10,8 @@
   header { max-width: 1000px; margin: 0 auto 24px; }
   article { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 16px; min-width: 0; }
   h2 { margin: 0 0 8px; font-size: 1rem; }
-  iframe { width: 100%; height: 180px; border: 0; }
+  iframe { width: 100%; height: 180px; border: 0; resize: vertical; }
+  iframe.tall { height: 420px; }
   summary { cursor: pointer; margin: 8px 0; }
   pre { overflow: auto; max-height: 240px; background: #1c1917; color: #f5f5f4; padding: 12px; border-radius: 8px; font-size: 13px; }
   button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #a8a29e; background: #fff; cursor: pointer; }
@@ -83,6 +84,44 @@
     <p><strong>적용:</strong> 로고는 왼쪽 위처럼 익숙한 배치를 따릅니다.</p>
   </article>
   </div>
+</section>
+
+<section class="laws" aria-labelledby="struct-title">
+  <h2 id="struct-title">잘 알려진 웹사이트 구조</h2>
+  <p>블로그 분석 글과 일반적인 설계 지식을 정리한 것입니다. 각 사이트를 직접 확인한 순서가 아니며, 구조만 참고하고 글·이미지·디자인은 직접 만드세요.</p>
+  <div class="grid">
+  <article>
+    <h3>서비스 소개형 (Stripe 방식 참고)</h3>
+    <p>믿음을 여러 번 쌓아야 하는 서비스</p>
+    <ol><li>첫 화면: 장점 한 줄, 버튼</li><li>실적 숫자</li><li>고객사 로고</li><li>기능 소개</li><li>고객 사례</li><li>보안·인증 표시</li><li>행동 유도, 푸터</li></ol>
+  </article>
+  <article>
+    <h3>제품 집중형 (Linear 방식 참고)</h3>
+    <p>제품 화면 자체가 설득력인 도구</p>
+    <ol><li>첫 화면: 짧은 문장, 제품 화면</li><li>핵심 기능을 구역마다 하나씩</li><li>변경 소식</li><li>행동 유도, 푸터</li></ol>
+  </article>
+  <article>
+    <h3>용도 선택형 (Notion 방식 참고)</h3>
+    <p>쓰임새가 여러 가지인 도구</p>
+    <ol><li>첫 화면: 넓은 약속</li><li>용도별 갈래 선택</li><li>갈래별 기능</li><li>후기</li><li>가격, 행동 유도</li></ol>
+  </article>
+  <article>
+    <h3>검색 중심형 (Airbnb 방식 참고)</h3>
+    <p>상품이 많은 중개·예약 서비스</p>
+    <ol><li>검색창</li><li>분류 탭</li><li>상품 카드 목록</li><li>도움말 링크, 푸터</li></ol>
+  </article>
+  <article>
+    <h3>쇼핑몰형</h3>
+    <p>상품을 파는 사이트</p>
+    <ol><li>메뉴와 검색</li><li>대표 상품·행사</li><li>인기 상품</li><li>신상품·묶음 상품</li><li>후기</li><li>자주 묻는 질문, 푸터</li></ol>
+  </article>
+  <article>
+    <h3>기본 랜딩 페이지</h3>
+    <p>무엇이든 처음 만들 때</p>
+    <ol><li>무엇인가: 첫 화면</li><li>왜 좋은가: 기능</li><li>믿을 수 있나: 후기·숫자</li><li>무엇이 포함되나: 가격</li><li>남은 질문: FAQ</li><li>버튼 하나로 마무리, 문의</li></ol>
+  </article>
+  </div>
+  <p>참고: <a href="https://www.sitecritic.ai/blog/saas-landing-page-examples-design-teardowns-that-convert" target="_blank" rel="noopener">SiteCritic (Stripe)</a> · <a href="https://landingdoctors.com/teardowns" target="_blank" rel="noopener">Landing Doctors (Linear·Notion·Airbnb)</a> · <a href="https://blog.logrocket.com/ux-design/homepage-design-for-ecommerce-ux/" target="_blank" rel="noopener">LogRocket (쇼핑몰)</a> · <a href="https://unicornplatform.com/blog/optimal-landing-page-structure/" target="_blank" rel="noopener">Unicorn Platform (랜딩)</a></p>
 </section>
 
 <!-- 새 항목 추가: <template data-name="이름"> 하나를 더 쓰면 됩니다. 안의 내용이 그대로 복사됩니다. -->
@@ -274,6 +313,165 @@
 </footer>
 </template>
 
+<template data-name="문의 양식 (수퍼베이스 저장)">
+<style>
+  .contact { display: grid; gap: 8px; max-width: 360px; font: 14px system-ui, sans-serif; }
+  .contact label { display: grid; gap: 4px; }
+  .contact input, .contact textarea { font: inherit; padding: 8px; border: 1px solid #6b7280; border-radius: 8px; }
+  .contact .agree { display: flex; gap: 6px; }
+  .contact .hp { display: none; }
+  .contact button { font: inherit; font-weight: 600; padding: 10px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; cursor: pointer; }
+</style>
+<form class="contact">
+  <label>이름<input name="name" required maxlength="50" autocomplete="name"></label>
+  <label>이메일<input name="email" type="email" required maxlength="254" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" autocomplete="email"></label>
+  <label>내용<textarea name="message" required maxlength="2000" rows="4"></textarea></label>
+  <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <label class="agree"><input type="checkbox" required>답변을 위한 이름·이메일 수집에 동의합니다.</label>
+  <button>보내기</button>
+  <output role="status"></output>
+</form>
+<script>
+{
+  const form = document.currentScript.previousElementSibling;
+  const URL = 'https://fjgskquukvzpaynabslv.supabase.co/rest/v1/inquiries';
+  const KEY = 'sb_publishable_1p4_O-rYCwzNunRJ-EkFzw_ubptlTU2'; // 공개용 키 (넣기만 가능, 읽기 불가)
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { name, email, message, website } = Object.fromEntries(new FormData(form));
+    if (website) return; // 자동 입력 봇 차단
+    const button = form.querySelector('button'), out = form.querySelector('output');
+    button.disabled = true;
+    out.textContent = '보내는 중…';
+    try {
+      const res = await fetch(URL, {
+        method: 'POST',
+        headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), message: message.trim() })
+      });
+      if (!res.ok) throw new Error(res.status);
+      form.reset();
+      out.textContent = '보냈습니다. 감사합니다.';
+    } catch {
+      out.textContent = '보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+    }
+    button.disabled = false;
+  });
+}
+</script>
+</template>
+
+<template data-name="검색형 첫 화면">
+<style>
+  .shero { text-align: center; font-family: system-ui, sans-serif; }
+  .shero h2 { margin: 0 0 10px; font-size: 1.3rem; }
+  .shero form { display: flex; gap: 4px; padding: 6px; border: 1px solid #d1d5db; border-radius: 99px; box-shadow: 0 4px 14px #00000014; }
+  .shero input { flex: 1; min-width: 0; border: 0; padding: 8px 12px; font: inherit; border-radius: 99px; }
+  .shero button { border: 0; border-radius: 99px; padding: 8px 16px; background: #be123c; color: #fff; font-weight: 600; cursor: pointer; }
+</style>
+<section class="shero">
+  <h2>무엇을 찾고 있나요?</h2>
+  <form role="search" action="#"><input type="search" name="q" aria-label="검색어" placeholder="지역, 상품, 주제"><button>검색</button></form>
+</section>
+</template>
+
+<template data-name="신뢰 숫자">
+<style>
+  .stats { display: flex; justify-content: space-around; gap: 8px; margin: 0; text-align: center; font-family: system-ui, sans-serif; }
+  .stats dt { color: #4b5563; font-size: 13px; }
+  .stats dd { margin: 0; font-size: 1.6rem; font-weight: 700; color: #1d4ed8; }
+</style>
+<!-- 예시 숫자입니다. 실제 수치로 바꿔서 사용하세요. -->
+<dl class="stats">
+  <div><dd>0,000</dd><dt>이용자</dt></div>
+  <div><dd>00%</dd><dt>재방문</dt></div>
+  <div><dd>0.0</dd><dt>평점</dt></div>
+</dl>
+</template>
+
+<template data-name="기능 소개">
+<style>
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; font-family: system-ui, sans-serif; font-size: 14px; }
+  .features div { padding: 10px; border: 1px solid #e5e7eb; border-radius: 10px; }
+  .features h3 { margin: 0 0 4px; font-size: 15px; }
+  .features p { margin: 0; color: #4b5563; }
+</style>
+<section class="features">
+  <div><h3>빠르게</h3><p>얻는 이점 한 줄</p></div>
+  <div><h3>쉽게</h3><p>얻는 이점 한 줄</p></div>
+  <div><h3>안전하게</h3><p>얻는 이점 한 줄</p></div>
+</section>
+</template>
+
+<template data-name="고객 후기">
+<style>
+  .quote { margin: 0; padding: 14px; border-radius: 12px; background: #f9fafb; font-family: system-ui, sans-serif; }
+  .quote blockquote { margin: 0 0 8px; }
+  .quote figcaption { color: #4b5563; font-size: 14px; }
+</style>
+<!-- 실제 고객의 후기만, 동의를 받아 사용하세요. -->
+<figure class="quote">
+  <blockquote>"여기에 고객이 실제로 한 말을 적습니다."</blockquote>
+  <figcaption>이름, 직함</figcaption>
+</figure>
+</template>
+
+<template data-name="가격표">
+<style>
+  .price { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; font-family: system-ui, sans-serif; font-size: 14px; }
+  .price div { padding: 10px; border: 1px solid #d1d5db; border-radius: 12px; }
+  .price .best { border: 2px solid #1d4ed8; }
+  .price strong { display: block; font-size: 1.15rem; margin: 4px 0; }
+  .price a { display: inline-block; padding: 6px 14px; border-radius: 8px; border: 1px solid #1d4ed8; color: #1d4ed8; text-decoration: none; }
+  .price .best a { background: #1d4ed8; color: #fff; }
+</style>
+<section class="price">
+  <div>기본<strong>0원</strong><a href="#">시작</a></div>
+  <div class="best">프로 · 추천<strong>9,900원/월</strong><a href="#">선택</a></div>
+</section>
+</template>
+
+<template data-name="행동 유도 배너">
+<style>
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 16px; border-radius: 12px; background: #111827; color: #fff; font-family: system-ui, sans-serif; }
+  .cta a { padding: 8px 16px; border-radius: 8px; background: #fff; color: #111827; font-weight: 600; text-decoration: none; }
+</style>
+<section class="cta"><strong>지금 시작해 보세요</strong><a href="#">무료로 시작</a></section>
+</template>
+
+<template data-name="벤토 그리드">
+<style>
+  .bento { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 70px; gap: 8px; font-family: system-ui, sans-serif; font-weight: 600; }
+  .bento div { padding: 10px; border-radius: 14px; background: #f3f4f6; color: #111827; }
+  .bento div:first-child { grid-column: span 2; grid-row: span 2; background: #e0e7ff; }
+</style>
+<section class="bento"><div>대표 기능</div><div>기능 2</div><div>기능 3</div></section>
+</template>
+
+<template data-name="다크 모드 전환">
+<style>
+  body { color-scheme: light; background: #fff; color: #111; font-family: system-ui, sans-serif; }
+  body.dark { color-scheme: dark; background: #111827; color: #f9fafb; }
+  .theme { font: inherit; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+</style>
+<button type="button" class="theme" aria-pressed="false" onclick="this.setAttribute('aria-pressed', document.body.classList.toggle('dark'))">다크 모드</button>
+<p>배경과 글자색이 함께 바뀝니다.</p>
+</template>
+
+<template data-name="색상 조합">
+<style>
+  .palette { display: grid; gap: 8px; font-family: system-ui, sans-serif; font-size: 13px; }
+  .palette div { display: flex; align-items: center; gap: 4px; }
+  .palette b { width: 42px; }
+  .palette span { flex: 1; padding: 8px 0; text-align: center; border-radius: 6px; }
+</style>
+<div class="palette">
+  <div><b>신뢰</b><span style="background:#1d4ed8;color:#fff">#1d4ed8</span><span style="background:#eff6ff;color:#111">#eff6ff</span><span style="background:#111827;color:#fff">#111827</span></div>
+  <div><b>자연</b><span style="background:#15803d;color:#fff">#15803d</span><span style="background:#f0fdf4;color:#111">#f0fdf4</span><span style="background:#14532d;color:#fff">#14532d</span></div>
+  <div><b>활기</b><span style="background:#be123c;color:#fff">#be123c</span><span style="background:#fff1f2;color:#111">#fff1f2</span><span style="background:#1c1917;color:#fff">#1c1917</span></div>
+</div>
+</template>
+
 <script>
 for (const t of document.querySelectorAll('template[data-name]')) {
   const name = t.dataset.name, code = t.innerHTML.trim();
@@ -282,6 +480,7 @@ for (const t of document.querySelectorAll('template[data-name]')) {
   const [title, frame, copy, details] = card.children;
   title.textContent = frame.title = name;
   frame.srcdoc = code;
+  if (code.includes('<textarea')) frame.className = 'tall';
   details.lastElementChild.textContent = code;
   copy.onclick = async () => {
     try {
