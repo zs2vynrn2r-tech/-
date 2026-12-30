@@ -11,4 +11,10 @@ function queue(questions, progress, wrongOnly) {
     ? questions.filter(q => progress[q[0]]?.[0] === 0)
     : [...questions].sort((x, y) => (progress[x[0]]?.[1] || 0) - (progress[y[0]]?.[1] || 0));
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue };
+// 오늘(이 기기 시간) 푼 문제 수와 맞힌 수. 같은 문제는 마지막 결과 한 번만 센다.
+function today(progress, now = Date.now()) {
+  const day = new Date(now).toDateString();
+  const done = Object.values(progress).filter(v => new Date(v[1]).toDateString() === day);
+  return { total: done.length, right: done.filter(v => v[0] === 1).length };
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today };

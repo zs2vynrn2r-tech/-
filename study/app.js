@@ -4,7 +4,7 @@ const DOMAIN = '@study.example.com'; // 아이디 뒤에 붙는 가짜 메일 �
 const $ = id => document.getElementById(id);
 const store = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k)) : localStorage.setItem(k, JSON.stringify(v));
 
-let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], wrongOnly = false, list = [], pos = 0;
+let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], wrongOnly = false, list = [], pos = 0, streak = 0, answered = false;
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -55,6 +55,12 @@ function stat() {
   $('stat').textContent = `${subject}: ${all.length}문제 중 ${right}문제 맞힘`;
   $('bar').max = all.length;
   $('bar').value = right;
+  const t = today(progress);
+  $('today').textContent = `오늘 ${t.total}문제 · 맞힘 ${t.right}` + (streak > 1 ? ` · ${streak}번 연속 정답` : '');
+  for (const b of $('subjects').children) {
+    const qs = QUESTIONS[b.dataset.name];
+    b.lastElementChild.textContent = Math.round(qs.filter(q => progress[q[0]]?.[0] === 1).length / qs.length * 100) + '%';
+  }
 }
 
 function start(wrong = false) {
@@ -86,26 +92,36 @@ function show() {
   next.onclick = () => { pos++; show(); };
   const note = el('p', '', 'alert');
   note.hidden = true;
-  const buttons = [...choices].sort(() => Math.random() - 0.5).map(c => {
-    const b = el('button', c, 'btn choice');
+  const answerWith = picked => {
+    answered = true;
+    const ok = picked?.dataset.choice === answer;
+    for (const other of [...buttons, idk]) other.disabled = true;
+    for (const other of buttons) {
+      if (other.dataset.choice === answer) { other.classList.add('right'); other.append(' (정답)'); }
+    }
+    if (picked && !ok) { picked.classList.add('wrong'); picked.append(' (내 선택)'); }
+    note.textContent = (ok ? '맞았습니다. ' : picked ? '틀렸습니다. ' : '') + why;
+    note.hidden = next.hidden = false;
+    idk.hidden = true;
+    if (!ok) list.push(q); // 틀린 문제는 이번 바퀴 끝에 다시 나온다
+    streak = ok ? streak + 1 : 0;
+    progress[text] = [ok ? 1 : 0, Date.now()];
+    store('progress:' + session.user, progress);
+    stat();
+    sync();
+    next.focus();
+  };
+  const buttons = [...choices].sort(() => Math.random() - 0.5).map((c, i) => {
+    const b = el('button', `${i + 1}. ${c}`, 'btn choice');
     b.type = 'button';
-    b.onclick = () => {
-      const ok = c === answer;
-      for (const other of buttons) {
-        other.disabled = true;
-        if (other.textContent === answer) { other.classList.add('right'); other.textContent += ' (정답)'; }
-      }
-      if (!ok) { b.classList.add('wrong'); b.textContent += ' (내 선택)'; }
-      note.textContent = (ok ? '맞았습니다. ' : '틀렸습니다. ') + why;
-      note.hidden = next.hidden = false;
-      progress[text] = [ok ? 1 : 0, Date.now()];
-      store('progress:' + session.user, progress);
-      stat();
-      sync();
-    };
+    b.dataset.choice = c;
+    b.onclick = () => answerWith(b);
     return b;
   });
-  quiz.replaceChildren(modes, el('p', `${pos + 1} / ${list.length}`), el('h2', text), ...buttons, note, next);
+  const idk = el('button', '모르겠어요', 'text');
+  idk.type = 'button';
+  idk.onclick = () => answerWith(null);
+  quiz.replaceChildren(modes, el('p', `${pos + 1} / ${list.length}`), el('h2', text), ...buttons, idk, note, next);
 }
 
 async function enter() {
@@ -114,7 +130,7 @@ async function enter() {
   progress = store('progress:' + session.user) || {};
   start();
   await sync();
-  start(wrongOnly);
+  if (answered) stat(); else start(wrongOnly); // 이미 답했으면 화면을 다시 그리지 않는다
 }
 
 for (const name of Object.keys(QUESTIONS)) {
@@ -123,7 +139,7 @@ for (const name of Object.keys(QUESTIONS)) {
   b.dataset.name = name;
   const icon = el('i', name === 'ADsP' ? 'A' : name[0]);
   icon.setAttribute('aria-hidden', 'true');
-  b.append(icon, name);
+  b.append(icon, name, el('small', ''));
   b.onclick = () => { subject = name; start(); };
   $('subjects').append(b);
 }
@@ -149,6 +165,12 @@ $('theme').onclick = () => {
   const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   localStorage.theme = root.dataset.theme = dark ? 'light' : 'dark';
 };
+
+// 숫자 1~4로 고르기. 다음 문제는 포커스가 가 있어 Enter로 넘어간다.
+addEventListener('keydown', e => {
+  if ($('study').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  document.querySelectorAll('.choice')[Number(e.key) - 1]?.click();
+});
 
 if (session) enter();
 else $('login').hidden = false;
