@@ -42,4 +42,5 @@ assert.deepStrictEqual(examScore('심화', '11', '11', '23'), { points: 5, rank:
 const full = '1'.repeat(50), two = '2'.repeat(50);
 assert.deepStrictEqual(examScore('심화', full, full, two), { points: 100, rank: '1급' });
 assert.deepStrictEqual(examScore('기본', '1'.repeat(30) + '0'.repeat(20), full, two), { points: 60, rank: '6급' });
+assert(CHAPTERS['한능검'].every(c => c.era), '시대 없는 챕터');
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

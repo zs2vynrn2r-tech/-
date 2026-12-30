@@ -215,11 +215,14 @@ function omr(exam, level = '심화', round = '') {
 }
 
 function chapters() {
-  const items = CHAPTERS[subject].map((c, i) => {
+  let era, no = 0;
+  const items = CHAPTERS[subject].flatMap((c, i) => {
+    const title = c.era !== era ? [el('h2', era = c.era)] : [];
+    no = title.length ? 1 : no + 1; // 시대 안에서 1교시부터
     const right = c.q.filter(q => progress[q[0]]?.[0] === 1).length;
     const b = btn('', 'card chapter', () => chapter(i));
-    b.append(el('strong', `${i + 1}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `개념 ${c.terms.length}개 · 문제 ${right}/${c.q.length}`));
-    return b;
+    b.append(el('strong', era ? `${no}교시 · ${c.name}` : `${no}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `개념 ${c.terms.length}개 · 문제 ${right}/${c.q.length}`));
+    return [...title, b];
   });
   const head = el('div', '', 'head');
   head.append(btn('‹ 홈', 'text', home), el('strong', subject), el('span', ''));
