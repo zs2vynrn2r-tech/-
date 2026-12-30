@@ -409,10 +409,11 @@ async function enter() {
   if (view === 'home') home(); // 다른 화면에 있으면 다시 그리지 않는다
 }
 
-for (const [name, icon, open] of [['home', '⌂', home], ['quiz', '✎', () => start()], ['record', '▦', () => record()], ['list', '☰', () => dictionary()]]) {
+for (const [name, icon, open] of [['home', 'M4 11l8-7 8 7v9h-5v-6h-6v6H4z', home], ['quiz', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', () => start()], ['record', 'M5 20v-7M12 20V4M19 20v-11', () => record()], ['list', 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11', () => dictionary()]]) {
   const b = btn('', '', open);
   b.dataset.view = name;
-  const i = el('i', icon);
+  const i = el('i', '');
+  i.innerHTML = `<svg viewBox="0 0 24 24"><path d="${icon}"/></svg>`; // 위에 적은 고정 문자열만 들어간다
   i.setAttribute('aria-hidden', 'true');
   b.append(i, { home: '홈', quiz: '풀기', record: '기록', list: '사전' }[name]);
   $('tabs').append(b);
