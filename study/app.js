@@ -205,14 +205,11 @@ function omr(level = '심화', round = '') {
   show('omr', ...top, el('h2', '1. 내 답 표시'), sheet, el('h2', '2. 정답표 넣기'), key, btn('채점하기', 'btn primary wide', mark), out);
 }
 
-const cardKey = term => `#${subject}:${term}`;
-
 function chapters() {
   const items = CHAPTERS[subject].map((c, i) => {
     const right = c.q.filter(q => progress[q[0]]?.[0] === 1).length;
-    const known = c.terms.filter(t => progress[cardKey(t[0])]?.[0] === 1).length;
     const b = btn('', 'card chapter', () => chapter(i));
-    b.append(el('strong', `${i + 1}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `카드 ${known}/${c.terms.length} · 문제 ${right}/${c.q.length}`));
+    b.append(el('strong', `${i + 1}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `개념 ${c.terms.length}개 · 문제 ${right}/${c.q.length}`));
     return b;
   });
   const head = el('div', '', 'head');
@@ -228,8 +225,7 @@ function chapter(i) {
   for (const [term, desc] of c.terms) dl.append(el('dt', term), el('dd', desc));
   show('chapter', head,
     btn('1. 개념 공부', 'btn primary wide', () => learn(i)),
-    btn('2. 카드 퀴즈', 'btn wide', () => cards(i)),
-    btn('3. 마무리 퀴즈', 'btn wide', () => closing(i)),
+    btn('2. 마무리 퀴즈', 'btn wide', () => closing(i)),
     el('h2', '한눈에 보기'), dl);
 }
 
@@ -245,7 +241,7 @@ function learn(i, step = 0) {
   prev.disabled = !step;
   if (at >= terms.length) {
     row.append(prev);
-    return show('study', head, empty('개념을 다 봤어요', '카드 퀴즈로 외웠는지 확인해 보세요.', btn('카드 퀴즈', 'btn primary', () => cards(i))), row);
+    return show('study', head, empty('개념을 다 봤어요', '마무리 퀴즈로 외웠는지 확인해 보세요.', btn('마무리 퀴즈', 'btn primary', () => closing(i))), row);
   }
   const [term, desc] = terms[at], [explain, tip] = NOTES[term];
   const card = el('article', '', 'card learn');
@@ -261,33 +257,6 @@ function learn(i, step = 0) {
 }
 
 const closing = i => start(CHAPTERS[subject][i].q, () => chapter(i), '챕터로');
-
-// 카드 퀴즈: 용어를 보고 뜻을 떠올린 뒤 뒤집는다. 모른다고 한 카드는 끝에 다시 나온다.
-function cards(i, deck = [...CHAPTERS[subject][i].terms], at = 0) {
-  const head = el('div', '', 'head');
-  head.append(btn('‹ 나가기', 'text', () => chapter(i)), el('strong', '카드 퀴즈'), el('span', `${Math.min(at + 1, deck.length)} / ${deck.length}`));
-  if (at >= deck.length) {
-    return show('quiz', head, empty('카드를 다 넘겼어요', '이제 마무리 퀴즈로 확인해 보세요.', btn('마무리 퀴즈', 'btn primary', () => closing(i))));
-  }
-  const [term, desc] = deck[at];
-  const card = btn('', 'flash', () => {
-    card.replaceChildren(el('small', term), el('span', desc));
-    card.disabled = true;
-    row.hidden = false;
-  });
-  card.append(el('strong', term), el('small', '눌러서 뜻 보기'));
-  card.setAttribute('aria-live', 'polite');
-  const grade = known => {
-    progress[cardKey(term)] = [known ? 1 : 0, Date.now()];
-    store('progress:' + session.user, progress);
-    sync();
-    cards(i, known ? deck : [...deck, deck[at]], at + 1);
-  };
-  const row = el('div', '', 'actions');
-  row.append(btn('몰라요', 'btn', () => grade(false)), btn('알아요', 'btn primary', () => grade(true)));
-  row.hidden = true;
-  show('quiz', head, card, row);
-}
 
 // back: 나가기·결과 화면에서 돌아갈 곳
 let back = home, backLabel = '홈으로';
