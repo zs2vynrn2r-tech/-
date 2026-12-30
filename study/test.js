@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays } = require('./logic.js');
 const Q = require('./questions.js');
 const all = Object.values(Q).flat();
 for (const [text, choices, why] of all) assert(text && why && new Set(choices).size === 4, text);
@@ -15,4 +15,5 @@ assert.strictEqual(dayKey(at(0)), '@2026-01-03');
 assert.strictEqual(daysInRow(days, at(0)), 2);
 assert.strictEqual(daysInRow(days, at(-2)), 0);
 assert.deepStrictEqual(today(days, at(1)), { total: 0, right: 0 });
+assert.deepStrictEqual(lastDays(days, 3, at(0)).map(x => x.count), [3, 1, 0]);
 console.log('ok', all.length);

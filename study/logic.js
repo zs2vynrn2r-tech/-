@@ -30,4 +30,12 @@ function daysInRow(progress, now = Date.now()) {
   for (; progress[dayKey(d)]; d.setDate(d.getDate() - 1)) n++;
   return n;
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow };
+// 오늘까지 n일 동안 하루에 푼 횟수 (오래된 날부터)
+function lastDays(progress, n, now = Date.now()) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - (n - 1 - i));
+    return { date: d, count: progress[dayKey(d)]?.[0] || 0 };
+  });
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays };

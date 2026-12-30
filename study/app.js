@@ -4,7 +4,9 @@ const DOMAIN = '@study.example.com'; // 아이디 뒤에 붙는 가짜 메일 �
 const $ = id => document.getElementById(id);
 const store = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k)) : localStorage.setItem(k, JSON.stringify(v));
 
-let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], list = [], pos = 0, streak = 0, view = 'book';
+let session = store('session'), progress = {}, subject = Object.keys(QUESTIONS)[0], list = [], pos = 0, view = 'home', firstRight = 0, setSize = 0, missed = [], filter = '전체';
+const GOAL = 10; // 한 세트 문제 수이자 하루 목표
+
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -46,8 +48,7 @@ function sync() {
       method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ user_id: session.user, data: progress })
     });
-    $('sync').textContent = '';
-  }).catch(() => $('sync').textContent = '서버에 저장하지 못했습니다. 기록은 이 기기에 남아 있습니다.');
+  }).catch(() => toast('서버에 저장하지 못했습니다. 기록은 이 기기에 남아 있습니다.'));
 }
 
 function btn(label, cls, onclick) {
@@ -57,65 +58,105 @@ function btn(label, cls, onclick) {
   return b;
 }
 
-const percent = name => {
-  const all = QUESTIONS[name];
-  return Math.round(all.filter(q => progress[q[0]]?.[0] === 1).length / all.length * 100);
-};
+const wrongOf = name => queue(QUESTIONS[name], progress, true);
+const rightCount = name => QUESTIONS[name].filter(q => progress[q[0]]?.[0] === 1).length;
 
-function bar(value, max) {
+let toastTimer;
+function toast(message) {
+  $('toast').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').textContent = '', 4000);
+}
+
+function bar(value, max, label) {
   const p = document.createElement('progress');
   p.max = max;
   p.value = value;
-  p.setAttribute('aria-label', '진행률');
+  p.setAttribute('aria-label', label);
   return p;
 }
 
-// 화면 넷: book(표지) · quiz(한 문제씩) · record(달력) · list(사전)
+function ring(value, max, caption) {
+  const r = el('div', '', 'ring');
+  r.style.setProperty('--p', Math.min(100, value / max * 100));
+  const inner = el('div', '');
+  inner.append(el('strong', `${value}/${max}`), el('small', caption));
+  r.append(inner);
+  return r;
+}
+
+function segmented(options, current, pick, label) {
+  const g = el('div', '', 'seg');
+  g.setAttribute('role', 'group');
+  g.setAttribute('aria-label', label);
+  for (const o of options) {
+    const b = btn(o, '', () => pick(o));
+    b.setAttribute('aria-pressed', o === current);
+    g.append(b);
+  }
+  return g;
+}
+
+function empty(title, hint, action) {
+  const e = el('div', '', 'empty');
+  e.append(el('strong', title), el('p', hint));
+  if (action) e.append(action);
+  return e;
+}
+
+// 화면: home · quiz · result · record · list. 문제를 푸는 동안에는 탭 바를 숨긴다.
 function show(name, ...children) {
   view = name;
-  $('subjects').hidden = name !== 'book';
-  for (const b of $('subjects').children) b.toggleAttribute('aria-current', b.dataset.name === subject);
+  $('tabs').hidden = name === 'quiz';
+  for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.view === name);
   $('screen').replaceChildren(...children);
+  scrollTo(0, 0);
 }
 
-function head(title, right) {
-  const h = el('div', '', 'head');
-  h.append(btn('‹ 나가기', 'text', book), el('strong', title), el('span', right || ''));
-  return h;
+function home() {
+  const goal = el('section', '', 'card goal');
+  const text = el('div', '');
+  const t = today(progress), days = daysInRow(progress);
+  text.append(el('h1', t.total >= GOAL ? '오늘 목표를 채웠어요' : `오늘 ${GOAL - t.total}문제 남았어요`),
+    el('span', days ? `${days}일째 이어서` : '오늘부터 시작', 'chip'));
+  goal.append(ring(t.total, GOAL, '오늘'), text);
+  const cards = Object.keys(QUESTIONS).map(name => {
+    const all = QUESTIONS[name].length, right = rightCount(name), wrong = wrongOf(name).length;
+    const card = el('section', '', 'card subject');
+    const icon = el('i', name === 'ADsP' ? 'A' : name[0]);
+    icon.setAttribute('aria-hidden', 'true');
+    const info = el('div', '');
+    info.append(el('h2', name), bar(right, all, name + ' 맞힌 문제'), el('small', `${right}/${all} 맞힘`));
+    const actions = el('div', '', 'actions');
+    actions.append(btn('10문제 풀기', 'btn primary', () => { subject = name; start(); }));
+    if (wrong) actions.append(btn(`오답 ${wrong}`, 'btn', () => { subject = name; start(wrongOf(name)); }));
+    card.append(icon, info, actions);
+    return card;
+  });
+  show('home', goal, ...cards);
 }
 
-function book() {
-  const cover = el('div', '', 'book');
-  cover.append(el('strong', subject), el('span', percent(subject) + '%'), bar(percent(subject), 100));
-  const wrong = queue(QUESTIONS[subject], progress, true).length;
-  const links = el('div', '', 'links');
-  links.append(btn(`오답 ${wrong}`, 'text', () => start(true)), btn('기록', 'text', () => record()), btn('사전', 'text', dictionary));
-  const t = today(progress);
-  show('book', cover, btn('이어서 →', 'btn primary pill', () => start(false)), links,
-    el('p', `오늘 ${t.total}문제 · 맞힘 ${t.right}`, 'today'));
-}
-
-function start(wrong) {
-  list = queue(QUESTIONS[subject], progress, wrong);
-  pos = 0;
-  streak = 0;
+function start(questions) {
+  list = [...(questions || queue(QUESTIONS[subject], progress, false))].slice(0, GOAL);
+  if (!list.length) return show('quiz', btn('‹ 나가기', 'text', home), empty('풀 문제가 없어요', '다른 과목을 골라 보세요.'));
+  setSize = list.length;
+  pos = firstRight = 0;
+  missed = [];
   question();
 }
 
 function question() {
   const q = list[pos];
-  if (!q) {
-    show('quiz', head(subject), el('h2', list.length ? '한 바퀴를 다 풀었습니다.' : '복습할 오답이 없습니다.'), btn('표지로', 'btn primary pill', book));
-    return;
-  }
+  if (!q) return result();
   const [text, choices, why] = q, answer = choices[0];
-  const count = () => `${pos + 1} / ${list.length}` + (streak > 1 ? ` · ${streak}연속` : '');
-  const top = head(subject, count());
-  const next = btn('다음 문제', 'btn primary pill', () => { pos++; question(); });
-  next.hidden = true;
-  const note = el('p', '', 'alert');
-  note.hidden = true;
-  note.setAttribute('role', 'status');
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 나가기', 'text', home), el('strong', subject), el('span', `${pos + 1} / ${list.length}`));
+  const step = bar(pos, list.length, '이번 세트 진행');
+  const sheet = el('div', '', 'sheet');
+  sheet.hidden = true;
+  sheet.setAttribute('role', 'status');
+  const title = el('strong', ''), next = btn('다음', 'btn primary', () => { pos++; question(); });
+  sheet.append(title, el('p', why), next);
   const answerWith = picked => {
     const ok = picked?.dataset.choice === answer;
     for (const other of buttons) {
@@ -123,18 +164,21 @@ function question() {
       if (other.dataset.choice === answer) { other.classList.add('right'); other.append(' (정답)'); }
     }
     if (picked && !ok) { picked.classList.add('wrong'); picked.append(' (내 선택)'); }
-    note.textContent = (ok ? '맞았습니다. ' : picked ? '틀렸습니다. ' : '') + why;
-    note.hidden = next.hidden = false;
+    title.textContent = ok ? '맞았습니다' : picked ? '틀렸습니다' : '정답을 확인하세요';
+    sheet.classList.toggle('bad', !ok);
+    sheet.hidden = false;
     idk.hidden = true;
-    if (!ok) list.push(q); // 틀린 문제는 이번 바퀴 끝에 다시 나온다
-    streak = ok ? streak + 1 : 0;
+    if (pos < setSize) { if (ok) firstRight++; else missed.push(q); }
+    if (!ok) list.push(q); // 틀린 문제는 이번 세트 끝에 다시 나온다
+    step.value = pos + 1;
+    step.max = list.length;
+    head.lastChild.textContent = `${pos + 1} / ${list.length}`;
     const now = Date.now(), day = dayKey(now);
     progress[text] = [ok ? 1 : 0, now];
     progress[day] = [(progress[day]?.[0] || 0) + 1, now];
     store('progress:' + session.user, progress);
-    top.lastChild.textContent = count();
     sync();
-    next.focus();
+    next.focus({ preventScroll: true });
   };
   const buttons = [...choices].sort(() => Math.random() - 0.5).map((c, i) => {
     const b = btn('', 'choice', () => answerWith(b));
@@ -143,7 +187,18 @@ function question() {
     return b;
   });
   const idk = btn('모르겠어요', 'btn pill', () => answerWith(null));
-  show('quiz', top, el('h2', text, 'q'), ...buttons, idk, note, next);
+  show('quiz', head, step, el('h2', text, 'q'), ...buttons, idk, sheet);
+}
+
+function result() {
+  const box = el('div', '', 'empty');
+  box.append(ring(firstRight, setSize, '첫 시도 정답'), el('h1', firstRight === setSize ? '모두 맞혔어요' : '한 세트를 끝냈어요'));
+  if (missed.length) {
+    const again = [...missed];
+    box.append(btn(`틀렸던 ${again.length}문제 다시`, 'btn', () => start(again)));
+  }
+  box.append(btn('10문제 더', 'btn primary', () => start()), btn('홈으로', 'text', home));
+  show('result', box);
 }
 
 function record(month = new Date()) {
@@ -151,9 +206,17 @@ function record(month = new Date()) {
   const stats = el('div', '', 'stats');
   const days = Object.keys(progress).filter(k => k[0] === '@');
   for (const [label, value] of [['이어서', daysInRow(progress) + '일'], ['공부한 날', days.length + '일'], ['푼 횟수', days.reduce((n, k) => n + progress[k][0], 0)]]) {
-    const d = el('div', '');
+    const d = el('div', '', 'card');
     d.append(el('small', label), el('strong', value));
     stats.append(d);
+  }
+  const week = lastDays(progress, 7), most = Math.max(1, ...week.map(d => d.count));
+  const chart = el('div', '', 'card chart');
+  for (const { date, count } of week) {
+    const col = el('div', ''), stick = el('i', '');
+    stick.style.height = `${count / most * 80}px`;
+    col.append(el('small', count), stick, el('small', '일월화수목금토'[date.getDay()]));
+    chart.append(col);
   }
   const nav = el('div', '', 'head');
   const prev = btn('‹', 'text', () => record(new Date(y, m - 1))), after = btn('›', 'text', () => record(new Date(y, m + 1)));
@@ -169,7 +232,7 @@ function record(month = new Date()) {
     if (n) cell.title = `${n}번 풀었음`;
     cal.append(cell);
   }
-  show('record', head('전체 기록'), stats, nav, cal);
+  show('record', el('h1', '기록'), stats, el('h2', '최근 7일'), chart, nav, cal);
 }
 
 function dictionary() {
@@ -179,30 +242,41 @@ function dictionary() {
   search.setAttribute('aria-label', search.placeholder);
   const rows = QUESTIONS[subject].map(([text, choices, why]) => {
     const d = el('details', ''), mark = progress[text];
-    d.append(el('summary', text + (mark ? (mark[0] ? ' ○' : ' ✕') : '')), el('p', '정답: ' + choices[0]), el('p', why));
+    const summary = el('summary', text);
+    summary.append(el('span', mark ? (mark[0] ? '맞음' : '틀림') : '안 풂', mark && !mark[0] ? 'badge bad' : 'badge'));
+    d.append(summary, el('p', '정답: ' + choices[0]), el('p', why));
     d.dataset.find = `${text} ${choices[0]} ${why}`.toLowerCase();
+    d.dataset.state = mark ? (mark[0] ? '맞음' : '틀림') : '안 풂';
     return d;
   });
-  search.oninput = () => rows.forEach(r => r.hidden = !r.dataset.find.includes(search.value.trim().toLowerCase()));
-  show('list', head(subject + ' 사전'), search, ...rows);
+  const none = empty('해당하는 문제가 없어요', '검색어나 필터를 바꿔 보세요.');
+  const apply = () => {
+    for (const r of rows) r.hidden = !r.dataset.find.includes(search.value.trim().toLowerCase()) || (filter !== '전체' && r.dataset.state !== filter);
+    none.hidden = rows.some(r => !r.hidden);
+  };
+  search.oninput = apply;
+  const chips = segmented(['전체', '틀림', '안 풂'], filter, o => { filter = o; for (const b of chips.children) b.setAttribute('aria-pressed', b.textContent === o); apply(); }, '풀이 상태');
+  chips.classList.add('chips');
+  show('list', el('h1', '사전'), segmented(Object.keys(QUESTIONS), subject, o => { subject = o; dictionary(); }, '과목'), search, chips, ...rows, none);
+  apply();
 }
 
 async function enter() {
   $('login').hidden = true;
   $('study').hidden = $('logout').hidden = false;
   progress = store('progress:' + session.user) || {};
-  book();
+  home();
   await sync();
-  if (view === 'book') book(); // 문제를 풀고 있으면 화면을 다시 그리지 않는다
+  if (view === 'home') home(); // 다른 화면에 있으면 다시 그리지 않는다
 }
 
-for (const name of Object.keys(QUESTIONS)) {
-  const b = btn('', '', () => { subject = name; book(); });
-  b.dataset.name = name;
-  const icon = el('i', name === 'ADsP' ? 'A' : name[0]);
-  icon.setAttribute('aria-hidden', 'true');
-  b.append(icon, name);
-  $('subjects').append(b);
+for (const [name, icon, open] of [['home', '⌂', home], ['quiz', '✎', () => start()], ['record', '▦', () => record()], ['list', '☰', () => dictionary()]]) {
+  const b = btn('', '', open);
+  b.dataset.view = name;
+  const i = el('i', icon);
+  i.setAttribute('aria-hidden', 'true');
+  b.append(i, { home: '홈', quiz: '풀기', record: '기록', list: '사전' }[name]);
+  $('tabs').append(b);
 }
 
 $('login').onsubmit = async e => {
@@ -229,7 +303,7 @@ $('theme').onclick = () => {
 
 // 숫자 1~4로 고르기. 다음 문제는 포커스가 가 있어 Enter로 넘어간다.
 addEventListener('keydown', e => {
-  if ($('study').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches('input') || $('study').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   document.querySelectorAll('.choice')[Number(e.key) - 1]?.click();
 });
 
