@@ -14,7 +14,7 @@ function queue(questions, progress, wrongOnly) {
 // 오늘(이 기기 시간) 푼 문제 수와 맞힌 수. 같은 문제는 마지막 결과 한 번만 센다.
 function today(progress, now = Date.now()) {
   const day = new Date(now).toDateString();
-  const done = Object.entries(progress).filter(([k, v]) => k[0] !== '@' && new Date(v[1]).toDateString() === day).map(e => e[1]);
+  const done = Object.entries(progress).filter(([k, v]) => k[0] !== '@' && k[0] !== '#' && new Date(v[1]).toDateString() === day).map(e => e[1]);
   return { total: done.length, right: done.filter(v => v[0] === 1).length };
 }
 // 공부한 날은 '@2026-12-30': [푼 횟수, 시각] 으로 남긴다. (문제 기록은 마지막 시각만 남아 달력에 못 쓴다)

@@ -128,7 +128,7 @@ function home() {
     const info = el('div', '');
     info.append(el('h2', name), bar(right, all, name + ' 맞힌 문제'), el('small', `${right}/${all} 맞힘`));
     const actions = el('div', '', 'actions');
-    actions.append(btn('10문제 풀기', 'btn primary', () => { subject = name; start(); }));
+    actions.append(btn('챕터 공부', 'btn primary', () => { subject = name; chapters(); }), btn('섞어 10문제', 'btn', () => { subject = name; start(); }));
     if (wrong) actions.append(btn(`오답 ${wrong}`, 'btn', () => { subject = name; start(wrongOf(name)); }));
     card.append(icon, info, actions);
     return card;
@@ -136,7 +136,66 @@ function home() {
   show('home', goal, ...cards);
 }
 
-function start(questions) {
+const cardKey = term => `#${subject}:${term}`;
+
+function chapters() {
+  const items = CHAPTERS[subject].map((c, i) => {
+    const right = c.q.filter(q => progress[q[0]]?.[0] === 1).length;
+    const known = c.terms.filter(t => progress[cardKey(t[0])]?.[0] === 1).length;
+    const b = btn('', 'card chapter', () => chapter(i));
+    b.append(el('strong', `${i + 1}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `카드 ${known}/${c.terms.length} · 문제 ${right}/${c.q.length}`));
+    return b;
+  });
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 홈', 'text', home), el('strong', subject), el('span', ''));
+  show('chapters', head, ...items);
+}
+
+function chapter(i) {
+  const c = CHAPTERS[subject][i];
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 챕터', 'text', chapters), el('strong', c.name), el('span', ''));
+  const dl = el('dl', '', 'card concepts');
+  for (const [term, desc] of c.terms) dl.append(el('dt', term), el('dd', desc));
+  show('chapter', head, el('h2', '1. 개념 정리'), dl,
+    btn('2. 카드 퀴즈', 'btn wide', () => cards(i)),
+    btn('3. 마무리 퀴즈', 'btn primary wide', () => closing(i)));
+}
+
+const closing = i => start(CHAPTERS[subject][i].q, () => chapter(i), '챕터로');
+
+// 카드 퀴즈: 용어를 보고 뜻을 떠올린 뒤 뒤집는다. 모른다고 한 카드는 끝에 다시 나온다.
+function cards(i, deck = [...CHAPTERS[subject][i].terms], at = 0) {
+  const head = el('div', '', 'head');
+  head.append(btn('‹ 나가기', 'text', () => chapter(i)), el('strong', '카드 퀴즈'), el('span', `${Math.min(at + 1, deck.length)} / ${deck.length}`));
+  if (at >= deck.length) {
+    return show('quiz', head, empty('카드를 다 넘겼어요', '이제 마무리 퀴즈로 확인해 보세요.', btn('마무리 퀴즈', 'btn primary', () => closing(i))));
+  }
+  const [term, desc] = deck[at];
+  const card = btn('', 'flash', () => {
+    card.replaceChildren(el('small', term), el('span', desc));
+    card.disabled = true;
+    row.hidden = false;
+  });
+  card.append(el('strong', term), el('small', '눌러서 뜻 보기'));
+  card.setAttribute('aria-live', 'polite');
+  const grade = known => {
+    progress[cardKey(term)] = [known ? 1 : 0, Date.now()];
+    store('progress:' + session.user, progress);
+    sync();
+    cards(i, known ? deck : [...deck, deck[at]], at + 1);
+  };
+  const row = el('div', '', 'actions');
+  row.append(btn('몰라요', 'btn', () => grade(false)), btn('알아요', 'btn primary', () => grade(true)));
+  row.hidden = true;
+  show('quiz', head, card, row);
+}
+
+// back: 나가기·결과 화면에서 돌아갈 곳
+let back = home, backLabel = '홈으로';
+function start(questions, from = home, label = '홈으로') {
+  back = from;
+  backLabel = label;
   list = [...(questions || queue(QUESTIONS[subject], progress, false))].slice(0, GOAL);
   if (!list.length) return show('quiz', btn('‹ 나가기', 'text', home), empty('풀 문제가 없어요', '다른 과목을 골라 보세요.'));
   setSize = list.length;
@@ -150,7 +209,7 @@ function question() {
   if (!q) return result();
   const [text, choices, why] = q, answer = choices[0];
   const head = el('div', '', 'head');
-  head.append(btn('‹ 나가기', 'text', home), el('strong', subject), el('span', `${pos + 1} / ${list.length}`));
+  head.append(btn('‹ 나가기', 'text', back), el('strong', subject), el('span', `${pos + 1} / ${list.length}`));
   const step = bar(pos, list.length, '이번 세트 진행');
   const sheet = el('div', '', 'sheet');
   sheet.hidden = true;
@@ -195,9 +254,10 @@ function result() {
   box.append(ring(firstRight, setSize, '첫 시도 정답'), el('h1', firstRight === setSize ? '모두 맞혔어요' : '한 세트를 끝냈어요'));
   if (missed.length) {
     const again = [...missed];
-    box.append(btn(`틀렸던 ${again.length}문제 다시`, 'btn', () => start(again)));
+    box.append(btn(`틀렸던 ${again.length}문제 다시`, 'btn', () => start(again, back, backLabel)));
   }
-  box.append(btn('10문제 더', 'btn primary', () => start()), btn('홈으로', 'text', home));
+  if (back === home) box.append(btn('10문제 더', 'btn primary', () => start()), btn('홈으로', 'text', home));
+  else box.append(btn(backLabel, 'btn primary', back));
   show('result', box);
 }
 

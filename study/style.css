@@ -38,6 +38,18 @@ h1 { margin: 0 0 8px; }
 .chip, .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--point-soft); color: var(--point-ink); font-size: 12px; font-weight: 600; }
 .badge { margin-left: 8px; }
 .badge.bad { background: var(--surface-2); color: var(--danger); }
+.wide { margin-top: 12px; }
+.chapter { display: grid; gap: 8px; width: 100%; margin-bottom: 12px; background: none; text-align: left; }
+.chapter strong { color: var(--text-1); font-size: 16px; }
+.concepts { margin: 0; }
+.concepts dt { color: var(--text-1); font-weight: 600; }
+.concepts dd { margin: 0 0 12px; }
+.concepts dd:last-child { margin: 0; }
+.flash { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 280px; margin: 16px 0; padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); text-align: center; }
+.flash strong { color: var(--text-1); font-size: 28px; }
+.flash span { color: var(--text-1); font-size: 18px; }
+.flash:disabled { color: inherit; }
+.actions > .btn { flex: 1; }
 .subject { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
 .subject h2 { margin: 0 0 4px; }
 .subject i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 24%; background: #eebd70; color: #161619; font: 600 22px/1 Poppins, "IBM Plex Sans KR", sans-serif; }
