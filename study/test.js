@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade, examScore } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -24,10 +24,6 @@ for (const c of Object.values(CHAPTERS).flat()) {
   assert.strictEqual(new Set(c.terms.map(t => t[0])).size, c.terms.length, c.name + ' 용어 중복');
 }
 assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 0, right: 0 });
-assert.strictEqual(parseKey('①②, 3 4\n5', 5, 5), '12345');
-assert.strictEqual(parseKey('12345', 5, 4), null);
-assert.strictEqual(parseKey('1234', 5, 5), null);
-assert.strictEqual(parseKey('1234a', 5, 5), null);
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
@@ -43,4 +39,7 @@ const full = '1'.repeat(50), two = '2'.repeat(50);
 assert.deepStrictEqual(examScore('심화', full, full, two), { points: 100, rank: '1급' });
 assert.deepStrictEqual(examScore('기본', '1'.repeat(30) + '0'.repeat(20), full, two), { points: 60, rank: '6급' });
 assert(CHAPTERS['한능검'].every(c => c.era), '시대 없는 챕터');
+assert.deepStrictEqual(Object.keys(CHAPTERS), ['한능검']);
+// 업데이트 뒤에도 서버에 있던 다른 기록(지운 과목 포함)은 합칠 때 남는다
+assert.deepStrictEqual(merge({ 'DIKW?': [1, 1], '!ADsP:1': [1, 1] }, {}), { 'DIKW?': [1, 1], '!ADsP:1': [1, 1] });
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

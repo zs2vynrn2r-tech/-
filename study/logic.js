@@ -38,11 +38,6 @@ function lastDays(progress, n, now = Date.now()) {
     return { date: d, count: progress[dayKey(d)]?.[0] || 0 };
   });
 }
-// 정답표 글자에서 숫자만 뽑는다. 문항 수와 보기 범위가 맞지 않으면 null.
-function parseKey(text, count, choices) {
-  const digits = text.replace(/[①②③④⑤]/g, c => '①②③④⑤'.indexOf(c) + 1).replace(/[\s,./|-]/g, '');
-  return new RegExp(`^[1-${choices}]{${count}}$`).test(digits) ? digits : null;
-}
 // marks: 고른 답 ('0'은 안 고름)
 function grade(marks, key) {
   const wrong = [...key].flatMap((answer, i) => marks[i] === answer ? [] : [i + 1]);
@@ -54,4 +49,4 @@ function examScore(level, marks, key, scores) {
   const step = points >= 80 ? 0 : points >= 70 ? 1 : points >= 60 ? 2 : -1;
   return { points, rank: step < 0 ? '불합격' : `${(level === '심화' ? 1 : 4) + step}급` };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, parseKey, grade, examScore };
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore };
