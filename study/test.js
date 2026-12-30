@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -42,4 +42,7 @@ assert(CHAPTERS['한능검'].every(c => c.era), '시대 없는 챕터');
 assert.deepStrictEqual(Object.keys(CHAPTERS), ['한능검']);
 // 업데이트 뒤에도 서버에 있던 다른 기록(지운 과목 포함)은 합칠 때 남는다
 assert.deepStrictEqual(merge({ 'DIKW?': [1, 1], '!ADsP:1': [1, 1] }, {}), { 'DIKW?': [1, 1], '!ADsP:1': [1, 1] });
+assert.strictEqual(paperUrl('심화', 80), 'https://www.historyexam.go.kr/web/qbank/past?level=1&time=80');
+assert.strictEqual(paperUrl('기본', 79), 'https://www.historyexam.go.kr/web/qbank/past?level=3&time=79');
+assert.strictEqual(paperUrl('기본', 80), null);
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

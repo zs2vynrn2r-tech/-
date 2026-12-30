@@ -132,3 +132,5 @@ summary { padding: 12px 0; color: var(--text-1); cursor: pointer; }
 .foot .wrap { display: flex; flex-wrap: wrap; gap: 16px; }
 .foot .wrap + .wrap { margin-top: 8px; }
 .foot a { color: var(--text-2); }
+.paper { display: flex; align-items: center; justify-content: center; margin-top: 12px; text-decoration: none; }
+.paper:not([href]) { color: var(--text-3); background: var(--surface-2); }

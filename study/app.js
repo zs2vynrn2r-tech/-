@@ -150,13 +150,16 @@ function omr(exam, level = '심화', round = '') {
   roundInput.value = round;
   roundInput.setAttribute('aria-label', '회차');
   roundInput.onchange = () => omr(exam, level, roundInput.value);
-  const source = el('p', '국사편찬위원회 공개 정답으로 채점합니다. 문제지: ');
-  const link = el('a', '국사편찬위원회 한국사능력검정시험');
-  link.href = 'https://www.historyexam.go.kr/';
-  link.target = '_blank';
-  link.rel = 'noopener';
-  source.append(link);
-  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput];
+  const source = el('p', '국사편찬위원회 공개 정답으로 채점합니다.');
+  const paper = el('a', '', 'btn wide paper');
+  if (round) {
+    const url = paperUrl(level, Number(round));
+    paper.textContent = url ? `제${round}회 ${level} 문제 보기 (공식 사이트)` : '이 회차는 공식 사이트에 공개된 문제가 없어요';
+    if (url) paper.href = url;
+    paper.target = '_blank';
+    paper.rel = 'noopener';
+  }
+  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(round ? [paper] : [])];
   const id = `!${level}:${Number(round)}`;
   if (!round) return show('omr', ...top, empty('회차를 먼저 골라 주세요', '회차마다 답이 따로 저장됩니다.'));
 

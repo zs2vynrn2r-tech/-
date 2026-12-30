@@ -38,6 +38,13 @@ function lastDays(progress, n, now = Date.now()) {
     return { date: d, count: progress[dayKey(d)]?.[0] || 0 };
   });
 }
+// 공식 사이트 '기출문제 풀기'에 공개된 회차(2026-12-30 확인). 원문은 저작물이라 복사하지 않고 연결만 한다.
+// shortcut: 손으로 적은 목록, 새 회차가 공개되면 여기에 더한다.
+const PAPERS = { 심화: [1, '66 67 68 69 70 71 72 73 74 75 76 77 78 79 80'], 기본: [3, '55 57 58 60 61 63 64 66 67 69 71 73 75 77 79'] };
+function paperUrl(level, round) {
+  const [code, rounds] = PAPERS[level];
+  return rounds.split(' ').includes(String(round)) ? `https://www.historyexam.go.kr/web/qbank/past?level=${code}&time=${round}` : null;
+}
 // marks: 고른 답 ('0'은 안 고름)
 function grade(marks, key) {
   const wrong = [...key].flatMap((answer, i) => marks[i] === answer ? [] : [i + 1]);
@@ -49,4 +56,4 @@ function examScore(level, marks, key, scores) {
   const step = points >= 80 ? 0 : points >= 70 ? 1 : points >= 60 ? 2 : -1;
   return { points, rank: step < 0 ? '불합격' : `${(level === '심화' ? 1 : 4) + step}급` };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore };
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl };
