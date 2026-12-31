@@ -289,3 +289,10 @@ dialog.ask::backdrop { background: rgb(0 0 0 / .5); }
 .ask form { display: grid; gap: 12px; }
 .ask .actions .btn { flex: 1; white-space: nowrap; }
 .goal .apply { display: block; margin-bottom: 4px; color: var(--on-hero); font-weight: 600; }
+/* 챕터 오답 외우기 */
+.wrongs { margin: 16px 0; padding: 0; list-style: none; }
+.wrongs li { padding: 12px 0; border-top: 1px solid var(--border); }
+.wrongs .ask { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-1); font-weight: 600; text-align: left; }
+.wrongs strong { color: var(--point-ink); }
+.wrongs p { margin: 4px 0 0; }
+.wrongs.hide li:not(.open) .answer { visibility: hidden; }

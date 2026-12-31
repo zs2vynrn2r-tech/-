@@ -343,7 +343,30 @@ function chapter(i) {
   show('chapter', head,
     btn('1. 개념 공부', 'btn primary wide', () => learn(i)),
     btn('2. 마무리 퀴즈', 'btn wide', () => closing(i)),
+    btn(`3. 오답 다시 외우기 (${queue(c.q, progress, true).length})`, 'btn wide', () => wrongNotes(i)),
     el('h2', '한눈에 보기'), dl);
+}
+
+// 챕터 오답: 마지막에 틀린 것만 모아 답과 해설을 외우고, 다시 푼다. 맞히면 목록에서 빠진다.
+function wrongNotes(i) {
+  const c = CHAPTERS[subject][i], qs = queue(c.q, progress, true);
+  const head = el('div', '', 'head');
+  head.append(btn('‹ ' + c.name, 'text', () => chapter(i)), el('strong', `오답 ${qs.length}`), el('span', ''));
+  if (!qs.length) return show('chapter', head, empty('틀린 문제가 없어요', '마무리 퀴즈에서 틀린 문제가 여기에 모입니다.'));
+  const list = el('ul', '', 'wrongs');
+  for (const [text, choices, why] of qs) {
+    const li = el('li', ''), answer = el('div', '', 'answer');
+    answer.append(el('strong', choices[0]), el('p', why));
+    li.append(btn(text, 'ask', () => li.classList.toggle('open')), answer);
+    list.append(li);
+  }
+  const hide = btn('답 가리고 외우기', 'btn wide', () => {
+    const on = list.classList.toggle('hide');
+    hide.textContent = on ? '답 모두 보기' : '답 가리고 외우기';
+    list.querySelectorAll('.open').forEach(li => li.classList.remove('open'));
+  });
+  show('chapter', head, el('p', '답을 가린 뒤 문제를 눌러 확인하세요. 다 외우면 다시 풀어 봅니다.'), hide, list,
+    btn(`틀린 ${Math.min(qs.length, GOAL)}문제 다시 풀기`, 'btn primary wide', () => start(qs, () => wrongNotes(i), '오답 정리로')));
 }
 
 // 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
