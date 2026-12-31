@@ -271,3 +271,21 @@ td { color: var(--text-1); }
 .recall { display: grid; justify-items: center; gap: 24px; width: 100%; }
 .recall .tree li { color: var(--text-1); cursor: pointer; }
 .recall.hide .tree li:not(.open) span { color: transparent; }
+/* 홈: 디데이와 오늘의 공부표 */
+.goal .dday { flex: none; font: 600 40px/1 var(--font-num); white-space: nowrap; }
+.goal p { margin: 0 0 8px; }
+.today { margin-bottom: 16px; }
+.today p { margin: 8px 0 0; }
+.today .warn { color: var(--danger); }
+.tasks { margin: 8px 0 0; padding: 0; list-style: none; }
+.task { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; align-items: center; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
+.task i { grid-row: span 2; width: 24px; height: 24px; border: 2px solid var(--field); border-radius: 50%; font-style: normal; text-align: center; line-height: 20px; }
+.task strong { color: var(--text-1); }
+.task small { color: var(--text-3); }
+.done .task i { border-color: var(--point); background: var(--point); color: var(--on-point); }
+.done .task strong { color: var(--text-3); text-decoration: line-through; }
+dialog.ask { width: min(360px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 20px; padding: 24px 20px; background: var(--surface); color: var(--text-2); }
+dialog.ask::backdrop { background: rgb(0 0 0 / .5); }
+.ask form { display: grid; gap: 12px; }
+.ask .actions .btn { flex: 1; white-space: nowrap; }
+.goal .apply { display: block; margin-bottom: 4px; color: var(--on-hero); font-weight: 600; }

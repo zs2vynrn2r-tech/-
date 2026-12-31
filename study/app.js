@@ -129,11 +129,17 @@ function show(name, ...children) {
 
 function home() {
   const goal = el('section', '', 'card goal');
-  const text = el('div', '');
-  const t = today(progress), days = daysInRow(progress);
-  text.append(el('h1', t.total >= GOAL ? '오늘 목표를 채웠어요' : `오늘 ${GOAL - t.total}문제 남았어요`),
-    el('span', days ? `${days}일째 이어서` : '오늘부터 시작', 'chip'));
-  goal.append(ring(t.total, GOAL, '오늘'), text);
+  const exam = nextExam(), days = daysInRow(progress), text = el('div', '');
+  const [, month, date] = exam ? exam.date.split('-').map(Number) : [];
+  text.append(el('h1', exam ? `제${exam.round}회 한능검 · ${month}월 ${date}일` : '다음 시험 일정이 아직 없어요'));
+  const terms = CHAPTERS[Object.keys(CHAPTERS)[0]].flatMap(c => c.terms);
+  if (exam) {
+    const link = el('a', exam.apply, 'apply'); // 일정은 바뀔 수 있어 공식 누리집으로 잇는다
+    Object.assign(link, { href: 'https://www.historyexam.go.kr', target: '_blank', rel: 'noopener' });
+    text.append(link);
+  }
+  text.append(el('p', `개념 ${terms.filter(([t]) => progress['~' + t]).length}/${terms.length}`), el('span', days ? `${days}일째 이어서` : '오늘부터 시작', 'chip'));
+  goal.append(el('strong', !exam ? '-' : exam.days ? `D-${exam.days}` : 'D-DAY', 'dday'), text);
   const cards = Object.keys(QUESTIONS).map(name => {
     const all = QUESTIONS[name].length, right = rightCount(name), wrong = wrongOf(name).length;
     const card = el('section', '', 'card subject');
@@ -148,7 +154,77 @@ function home() {
     card.append(icon, info, actions);
     return card;
   });
-  show('home', goal, ...cards);
+  show('home', goal, todayCard(), ...cards);
+  const key = planKey();
+  if (session && !store(key) && asked !== key) { asked = key; askMinutes(); }
+}
+
+// 오늘의 공부표. 하루에 한 번 시간을 묻고, 그날 할 것을 정해 이 기기에 둔다.
+const planKey = () => 'plan:' + session?.user;
+let asked = '';
+const store0 = () => { const p = store(planKey()); return p?.date === dayKey() ? p : null; };
+const chapterDone = c => c.terms.every(([t]) => progress['~' + t]);
+const subjectOfPlan = () => Object.keys(CHAPTERS)[0];
+
+function setMinutes(minutes) {
+  const list = CHAPTERS[subjectOfPlan()], left = list.map((c, i) => i).filter(i => !chapterDone(list[i]));
+  const done = list.map((c, i) => i).filter(i => chapterDone(list[i]));
+  const p = plan(left.length, done.length, nextExam()?.days ?? 60, minutes);
+  // 안 푼 회차부터 새것 순으로. 다 풀었으면 점수가 낮은 회차를 다시 (회독)
+  const official = ANSWERS['심화'];
+  const points = n => { const r = progress[`!심화:${n}`]; return r && typeof r[2] === 'string' ? examScore('심화', r[2], ...official[n]).points : -1; };
+  const rounds = Object.keys(official).map(Number).filter(n => paperUrl('심화', n)).sort((a, b) => points(a) - points(b) || b - a);
+  store(planKey(), { date: dayKey(), since: Date.now(), minutes, ...p, chapters: left.slice(0, p.chapters), reviews: done.slice(-3), reviewed: false,
+    rounds: rounds.slice(0, p.papers || (p.half ? 1 : 0)) });
+  home();
+}
+
+function askMinutes() {
+  document.querySelector('dialog.ask')?.remove();
+  const d = el('dialog', '', 'ask'), form = el('form', ''), input = el('input', '');
+  Object.assign(input, { type: 'number', min: 10, max: 720, required: true, placeholder: '직접 입력 (분)', inputMode: 'numeric' });
+  input.setAttribute('aria-label', '오늘 공부할 시간 (분)');
+  const pick = m => { d.close(); setMinutes(m); };
+  const chips = el('div', '', 'actions');
+  chips.append(...[[30, '30분'], [60, '1시간'], [120, '2시간'], [180, '3시간']].map(([m, label]) => btn(label, 'btn', () => pick(m))));
+  const ok = el('button', '이 시간으로 짜기', 'btn primary');
+  form.onsubmit = e => { e.preventDefault(); pick(Number(input.value)); };
+  form.append(el('h2', '오늘 몇 분 공부할 수 있나요?'), chips, input, ok, btn('나중에', 'text', () => d.close()));
+  d.append(form);
+  document.body.append(d);
+  d.showModal();
+}
+
+function todayCard() {
+  const box = el('section', '', 'card today'), p = store0();
+  if (!p) {
+    box.append(el('h2', '오늘의 공부표'), el('p', '공부할 수 있는 시간을 알려 주면 오늘 할 양을 정해 드려요.'), btn('오늘 시간 입력', 'btn primary wide', askMinutes));
+    return box;
+  }
+  const subjectName = subjectOfPlan(), list = CHAPTERS[subjectName], items = el('ol', '', 'tasks');
+  const task = (label, note, done, go) => {
+    const li = el('li', '', done ? 'done' : ''), b = btn('', 'task', go);
+    b.append(el('i', done ? '✓' : ''), el('strong', label), el('small', note));
+    li.append(b);
+    items.append(li);
+  };
+  if (p.review && p.reviews.length) task('지난 챕터 외우기 다시', `약 ${p.review}분 · ${p.reviews.map(i => list[i].name).join(', ')}`, p.reviewed, () => {
+    store(planKey(), { ...p, reviewed: true });
+    subject = subjectName;
+    learn(p.reviews.at(-1), -1);
+  });
+  for (const i of p.chapters) task(list[i].name, '개념 → 외우기 → 마무리 퀴즈, 약 12분', chapterDone(list[i]), () => { subject = subjectName; learn(i); });
+  for (const n of p.rounds) task(`기출 제${n}회 ${p.half ? '절반 (1~25번)' : '한 회'}`, p.half ? '약 50분, 풀고 OMR 채점' : '약 100분, 풀고 채점한 뒤 틀린 것 확인',
+    (progress[`!심화:${n}`]?.[1] || 0) >= p.since, () => { subject = subjectName; mockExam(); omr(subjectName, '심화', String(n)); });
+  if (p.quiz) task('섞어 10문제', '약 10분', today(progress).total >= GOAL, () => { subject = subjectName; start(); });
+
+  const all = items.children.length, finished = items.querySelectorAll('.done').length;
+  const head = el('div', '', 'head');
+  head.append(el('strong', `오늘의 공부표 ${finished}/${all}`), btn(`${p.minutes}분 · 바꾸기`, 'text', askMinutes));
+  box.append(head, items);
+  if (!all) box.append(el('p', '시간이 짧으면 오답만이라도 한 번 보세요.'));
+  if (p.short) box.append(el('p', `시험 전에 기출을 충분히 돌리려면 하루 ${p.need}챕터(약 ${p.need * 12}분)는 필요해요.`, 'warn'));
+  return box;
 }
 
 // 기출 채점: 문제지는 공식 사이트에서 따로 열고, 여기서는 고른 답과 정답표만 다룬다. 문제 원문은 저장하지 않는다.
@@ -280,13 +356,15 @@ function learn(i, step) {
   })];
   const kings = CHART[c.name]?.split(';') || [];
   slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1).join(' — ') })), { memorize: true });
+  const review = step === -1;
+  if (review) step = slides.length - 1;
   if (step === undefined) { // 보던 곳부터
     const saved = store(LESSON());
     step = saved?.[0] === subject && saved[1] === c.name && saved[2] < slides.length ? saved[2] : 0;
   }
   const s = slides[step], last = step === slides.length - 1;
   // 외우기 장까지 봤으면 다음에는 다음 챕터부터
-  store(LESSON(), [subject, last ? CHAPTERS[subject][(i + 1) % CHAPTERS[subject].length].name : c.name, last ? 0 : step]);
+  if (!review) store(LESSON(), [subject, last ? CHAPTERS[subject][(i + 1) % CHAPTERS[subject].length].name : c.name, last ? 0 : step]);
   if (s.part === 2) { // 결과까지 본 개념
     progress['~' + s.term] = [1, Date.now()];
     store('progress:' + session.user, progress);

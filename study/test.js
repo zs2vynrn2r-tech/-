@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -27,6 +27,19 @@ assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
+assert.deepStrictEqual(nextExam(new Date(2026, 11, 31, 23).getTime()), { round: 82, date: '2027-02-13', days: 44, apply: '접수 1.12~1.19 (12일 뒤 시작)' });
+assert.strictEqual(nextExam(new Date(2027, 0, 19, 22).getTime()).apply, '접수 1.12~1.19 (지금 접수 중)');
+assert.strictEqual(nextExam(new Date(2027, 0, 20).getTime()).apply, '접수 1.12~1.19 (정기 접수 마감)');
+assert.strictEqual(nextExam(new Date(2027, 10, 1).getTime()).apply, '접수일은 누리집에서 확인');
+assert.strictEqual(nextExam(new Date(2027, 1, 13, 9).getTime()).days, 0);
+assert.strictEqual(nextExam(new Date(2027, 1, 14).getTime()).round, 83);
+assert.strictEqual(nextExam(new Date(2028, 0, 1).getTime()), null);
+assert.deepStrictEqual(plan(35, 0, 44, 60), { need: 3, review: 0, chapters: 5, papers: 0, half: false, quiz: false, short: false });
+assert.deepStrictEqual(plan(35, 0, 44, 240), { need: 3, review: 0, chapters: 6, papers: 1, half: false, quiz: false, short: false });
+assert.strictEqual(plan(35, 0, 44, 30).short, true);
+assert.strictEqual(plan(35, 0, 44, 5).chapters, 0);
+assert.strictEqual(plan(0, 35, 20, 120).papers, 1);
+assert.strictEqual(plan(0, 35, 0, 70).half, true);
 const { STORY, CHART } = require('./story.js'), ART = require('./art.js');
 const names = Object.values(require('./questions.js').CHAPTERS).flat().map(c => c.name);
 for (const [name, list] of Object.entries(CHART)) {

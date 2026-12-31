@@ -72,6 +72,35 @@ function tipRows(tip) {
   const bad = (t, i) => i % 2 === 0 && (!t || t.length > 30 || depth(t) || t.includes(','));
   return rows.some(r => r.length > 7 || r.some(bad)) ? null : rows;
 }
+// 2027년 [회차, 시험일, 접수 시작, 접수 끝]. 모르는 접수일은 비워 둔다. 해가 바뀌면 여기를 갈아 끼운다.
+const EXAM_DATES = [[82, '2027-02-13', '2027-01-12', '2027-01-19'], [83, '2027-05-23', '2027-04-20', '2027-04-27'],
+  [84, '2027-08-07', '2027-07-06', '2027-07-13'], [85, '2027-10-16', '2027-09-06', '2027-09-13'], [86, '2027-11-27']];
+function nextExam(now = Date.now()) {
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  for (const [round, date, from, to] of EXAM_DATES) {
+    const days = Math.round((new Date(date + 'T00:00') - start) / 864e5);
+    if (days >= 0) return { round, date, days, apply: from ? applyStatus(from, to, start) : '접수일은 누리집에서 확인' };
+  }
+  return null;
+}
+function applyStatus(from, to, start) {
+  const md = d => d.slice(5).split('-').map(Number).join('.'), until = d => Math.round((new Date(d + 'T00:00') - start) / 864e5);
+  const state = until(from) > 0 ? `${until(from)}일 뒤 시작` : until(to) >= 0 ? '지금 접수 중' : '정기 접수 마감';
+  return `접수 ${md(from)}~${md(to)} (${state})`;
+}
+// 오늘 할 양. 개념은 남은 날의 앞 40% 안에 끝내고, 남는 시간은 기출에 쓴다. 챕터 1개 약 12분, 기출 1회 약 100분.
+const CHAPTER_MIN = 12, PAPER_MIN = 100;
+function plan(left, done, days, minutes) {
+  const need = left ? Math.ceil(left / Math.max(1, Math.floor(days * 0.4))) : 0;
+  const review = done ? Math.min(left ? 10 : 20, Math.floor(minutes * 0.2)) : 0;
+  // 시간이 넉넉해도 하루에 필요한 양의 두 배까지만 (머리에 남게)
+  const chapters = Math.min(left, need * 2, Math.max(minutes >= CHAPTER_MIN ? 1 : 0, Math.floor((minutes - review) / CHAPTER_MIN)));
+  const rest = Math.max(0, minutes - review - chapters * CHAPTER_MIN);
+  const papers = Math.min(2, Math.floor(rest / PAPER_MIN));
+  const half = !papers && rest >= 50;
+  const quiz = !papers && !half && rest >= 10;
+  return { need, review, chapters, papers, half, quiz, short: chapters < Math.min(need, left) };
+}
 // 관리자 표 한 줄. data는 다른 사람이 올린 값이라 모양을 믿지 않는다.
 function summary(data, answers) {
   const out = { solved: 0, concepts: 0, last: '', exams: {} };
@@ -88,4 +117,4 @@ function summary(data, answers) {
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary };
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan };
