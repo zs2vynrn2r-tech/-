@@ -27,10 +27,10 @@ assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
-const { STORY, CHAPTER_STORY } = require('./story.js'), ART = require('./art.js');
-for (const c of Object.values(require('./questions.js').CHAPTERS).flat()) {
-  assert.strictEqual(CHAPTER_STORY[c.name]?.length, 4, '흐름 없음: ' + c.name);
-  for (const [term] of c.terms) assert(STORY[term]?.length === 3 && ART[STORY[term][2]], '이야기나 그림 없음: ' + term);
+const { STORY } = require('./story.js'), ART = require('./art.js');
+for (const c of Object.values(require('./questions.js').CHAPTERS).flat()) for (const [term] of c.terms) {
+  const parts = STORY[term]?.[2].split('|');
+  assert(parts?.length === 5 && [0, 2, 4].every(i => ART[parts[i].split(':')[0]] && parts[i].split(':')[1]), '도식이 잘못됨: ' + term);
 }
 assert.strictEqual(tipRows('3·1 운동은 1919년'), null);
 assert.deepStrictEqual(tipRows('3·1 = 1919.'), [['3·1', '=', '1919']]);

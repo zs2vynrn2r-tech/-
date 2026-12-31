@@ -272,9 +272,9 @@ const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면
 const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; // 코드에 적은 고정 문자열만
 function learn(i, step) {
   const c = CHAPTERS[subject][i];
-  // 흐름 1장 → 용어마다 왜 · 모습 · 결과 → 마지막에 외우기 1장
-  const slides = [{ intro: true }, ...c.terms.flatMap(([term], t) => {
-    const [why, result, art] = STORY[term], base = { term, art, t };
+  // 용어마다 배경 → 내용 → 결과로 도식이 이어지고, 외우기는 마지막 1장
+  const slides = [...c.terms.flatMap(([term], t) => {
+    const [why, result, chain] = STORY[term], base = { term, chain, t };
     const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
     return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
   }), { memorize: true }];
@@ -303,16 +303,7 @@ function learn(i, step) {
   const caption = el('div', '', 'caption');
   caption.setAttribute('aria-live', 'polite');
   caption.append(say);
-  if (s.intro) {
-    const flow = el('ol', '', 'flow');
-    CHAPTER_STORY[c.name].forEach((text, k) => {
-      const li = el('li', '');
-      li.append(el('b', '기승전결'[k]), el('span', text));
-      flow.append(li);
-    });
-    stage.append(el('h2', c.name), flow);
-    say.textContent = '흐름을 먼저 보고, 하나씩 왜 그랬는지 따라가 봅니다.';
-  } else if (s.memorize) {
+  if (s.memorize) {
     const list = el('ul', '', 'memo');
     for (const [term, desc] of c.terms) {
       const tip = NOTES[term][1], li = el('li', ''), answer = el('div', '', 'answer');
@@ -335,15 +326,21 @@ function learn(i, step) {
     say.textContent = '가린 뒤에는 용어를 누르면 답이 열립니다.';
     caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
   } else {
-    const art = el('div', '', 'art');
-    art.innerHTML = `<svg viewBox="0 0 240 160" aria-hidden="true">${A[s.art]}</svg>`; // art.js의 고정 그림만
-    const parts = el('ol', '', 'parts');
-    ['왜 그랬을까', '어떤 모습', '그래서'].forEach((name, k) => {
-      const li = el('li', name);
-      if (k === s.part) li.setAttribute('aria-current', 'step');
-      parts.append(li);
-    });
-    stage.append(art, el('h2', s.term), parts);
+    // 배경은 그림 하나, 내용에서 둘째가 이어지고, 결과에서 셋째로 넘어간다. 새로 나온 것만 움직인다.
+    const [one, rel1, two, rel2, three] = s.chain.split('|');
+    const fresh = s.part !== 1 || slides[step - 1]?.part !== 1;
+    const node = (spec, cls) => {
+      const [name, label] = spec.split(':'), n = el('div', '', 'node ' + cls);
+      n.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[name]}</svg>`; // art.js의 고정 그림만
+      n.append(el('strong', label));
+      return n;
+    };
+    const link = rel => el('div', rel, 'link' + (fresh ? ' new' : ''));
+    const d = el('div', '', 'diagram');
+    if (s.part === 0) d.append(node(one, 'to new'));
+    else if (s.part === 1) d.append(node(one, ''), link(rel1), node(two, fresh ? 'to new' : 'to'));
+    else d.append(node(two, ''), link(rel2), node(three, 'to new'));
+    stage.append(d);
     say.textContent = s.say;
   }
 
@@ -368,7 +365,9 @@ function learn(i, step) {
   };
 
   const box = el('div', '', 'lesson');
-  box.append(top, prev, stage, next, caption);
+  const help = btn('?', 'help', () => toast('← → 키, 옆 화살표, 밀기로 넘깁니다. Esc로 나갑니다.'));
+  help.setAttribute('aria-label', '넘기는 방법');
+  box.append(top, prev, stage, next, caption, help);
   show('study', box);
   (last ? caption.querySelector('button') : next).focus({ preventScroll: true });
 }
