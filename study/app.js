@@ -661,8 +661,8 @@ async function admin() {
   users.sort((a, b) => b.solved - a.solved || a.name.localeCompare(b.name));
   const rounds = [...new Set(users.flatMap(u => Object.keys(u.exams)))].sort().reverse();
   show('admin', el('h1', '친구들 기록'),
-    el('h2', '순위'), table(['순위', '아이디', '푼 문항', '본 개념', '마지막 공부'], users.map((u, i) => [i + 1, u.name, u.solved, u.concepts, u.last || '-'])),
-    el('h2', '모의고사 (점수)'), rounds.length ? table(['아이디', ...rounds], users.map(u => [u.name, ...rounds.map(r => u.exams[r] ?? '-')])) : empty('아직 채점한 회차가 없어요', '누가 채점하면 여기에 점수가 보입니다.'),
+    el('h2', '순위'), table(['순위', '이름', '푼 문항', '본 개념', '마지막 공부'], users.map((u, i) => [i + 1, u.name, u.solved, u.concepts, u.last || '-'])),
+    el('h2', '모의고사 (점수)'), rounds.length ? table(['이름', ...rounds], users.map(u => [u.name, ...rounds.map(r => u.exams[r] ?? '-')])) : empty('아직 채점한 회차가 없어요', '누가 채점하면 여기에 점수가 보입니다.'),
     el('small', '본 개념은 이번 업데이트 뒤부터 셉니다.'));
 }
 
