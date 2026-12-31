@@ -3,6 +3,9 @@
 function merge(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b || {})) if (!out[k] || v[1] > out[k][1]) out[k] = v;
+  // '#reset' = [1, 시각]: 그 전 기록은 지운 것. 기기에 남은 옛 기록이 되살아나지 않게 한다.
+  const reset = out['#reset']?.[1];
+  if (reset) for (const [k, v] of Object.entries(out)) if (v[1] < reset) delete out[k];
   return out;
 }
 // 오답 복습: 마지막에 틀린 것만. 문제 풀기: 안 푼 것 먼저, 그다음 오래 전에 푼 것.

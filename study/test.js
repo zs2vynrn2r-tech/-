@@ -27,6 +27,7 @@ assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
+assert.deepStrictEqual(require('./logic.js').merge({ old: [1, 5], fresh: [1, 20] }, { '#reset': [1, 10] }), { fresh: [1, 20], '#reset': [1, 10] });
 assert.deepStrictEqual(nextExam(new Date(2026, 11, 31, 23).getTime()), { round: 82, date: '2027-02-13', days: 44, apply: '접수 1.12~1.19 (12일 뒤 시작)' });
 assert.strictEqual(nextExam(new Date(2027, 0, 19, 22).getTime()).apply, '접수 1.12~1.19 (지금 접수 중)');
 assert.strictEqual(nextExam(new Date(2027, 0, 20).getTime()).apply, '접수 1.12~1.19 (정기 접수 마감)');

@@ -54,6 +54,9 @@ let saving = Promise.resolve();
 function sync() {
   return saving = saving.then(async () => {
     const rows = await (await api('study_progress?select=data')).json();
+    // 서버에서 새로 초기화됐으면 이 기기의 풀던 답·보던 곳·공부표도 지운다
+    if ((rows[0]?.data?.['#reset']?.[1] || 0) > (progress['#reset']?.[1] || 0))
+      for (const k of Object.keys(localStorage)) if (['lesson:', 'plan:', 'omr:'].some(p => k.startsWith(p + session.user))) localStorage.removeItem(k);
     progress = merge(progress, rows[0]?.data);
     store('progress:' + session.user, progress);
     await api('study_progress?on_conflict=user_id', {
