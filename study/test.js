@@ -27,7 +27,12 @@ assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
-const { STORY } = require('./story.js'), ART = require('./art.js');
+const { STORY, CHART } = require('./story.js'), ART = require('./art.js');
+const names = Object.values(require('./questions.js').CHAPTERS).flat().map(c => c.name);
+for (const [name, list] of Object.entries(CHART)) {
+  assert(names.includes(name), '없는 챕터: ' + name);
+  for (const spec of list.split(';')) assert(spec.split(':').length === 3 && ART[spec.split(':')[0]], '구조도가 잘못됨: ' + spec);
+}
 for (const c of Object.values(require('./questions.js').CHAPTERS).flat()) for (const [term] of c.terms) {
   const parts = STORY[term]?.[2].split('|');
   assert(parts?.length === 5 && [0, 2, 4].every(i => ART[parts[i].split(':')[0]] && parts[i].split(':')[1]), '도식이 잘못됨: ' + term);

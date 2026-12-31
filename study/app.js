@@ -277,7 +277,9 @@ function learn(i, step) {
     const [why, result, chain] = STORY[term], base = { term, chain, t };
     const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
     return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
-  }), { memorize: true }];
+  })];
+  const kings = CHART[c.name]?.split(';') || [];
+  slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1).join(' — ') })), { memorize: true });
   if (step === undefined) { // 보던 곳부터
     const saved = store(LESSON());
     step = saved?.[0] === subject && saved[1] === c.name && saved[2] < slides.length ? saved[2] : 0;
@@ -295,7 +297,7 @@ function learn(i, step) {
   const out = btn('', 'crumb', () => chapter(i));
   out.id = 'leave';
   out.innerHTML = SVG('M15 5l-7 7 7 7');
-  out.append(el('span', s.term ? `${c.name} | ${s.t + 1}. ${s.term}` : c.name));
+  out.append(el('span', s.term ? `${c.name} | ${s.t + 1}. ${s.term}` : s.king ? `${c.name} | 순서 잡기` : c.name));
   top.append(out, bar(step + 1, slides.length, '개념 진행'), el('b', Math.round((step + 1) / slides.length * 100) + '%'));
 
   const stage = el('div', '', 'stage');
@@ -317,14 +319,22 @@ function learn(i, step) {
       li.append(name, answer);
       list.append(li);
     }
-    const hide = btn('가리고 떠올리기', 'btn', () => {
-      const on = list.classList.toggle('hide');
+    const hide = btn('가리고 떠올리기', 'btn');
+    const all = el('div', '', 'recall');
+    if (kings.length) all.append(tree(c.name, kings.length));
+    all.append(list);
+    hide.onclick = () => {
+      const on = all.classList.toggle('hide');
       hide.textContent = on ? '모두 보기' : '가리고 떠올리기';
-      list.querySelectorAll('.open').forEach(li => li.classList.remove('open'));
-    });
-    stage.append(el('h2', '이제 외울 것'), hide, list);
-    say.textContent = '가린 뒤에는 용어를 누르면 답이 열립니다.';
+      all.querySelectorAll('.open').forEach(li => li.classList.remove('open'));
+    };
+    all.onclick = e => e.target.closest('.tree li')?.classList.toggle('open');
+    stage.append(el('h2', '이제 외울 것'), hide, all);
+    say.textContent = '가린 뒤에는 이름이나 용어를 누르면 답이 열립니다.';
     caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
+  } else if (s.king) {
+    stage.append(tree(c.name, s.king, true));
+    say.textContent = s.say;
   } else {
     // 배경은 그림 하나, 내용에서 둘째가 이어지고, 결과에서 셋째로 넘어간다. 새로 나온 것만 움직인다.
     const [one, rel1, two, rel2, three] = s.chain.split('|');
@@ -369,7 +379,20 @@ function learn(i, step) {
   help.setAttribute('aria-label', '넘기는 방법');
   box.append(top, prev, stage, next, caption, help);
   show('study', box);
+  if (s.king) stage.querySelector('.tree li:last-child').scrollIntoView({ block: 'nearest' });
   (last ? caption.querySelector('button') : next).focus({ preventScroll: true });
+}
+
+// 왕·정부 구조도. 앞에서부터 shown개까지 점선으로 잇고, fresh면 마지막 것만 움직인다.
+function tree(chapter, shown, fresh) {
+  const list = el('ol', '', 'tree');
+  CHART[chapter].split(';').slice(0, shown).forEach((spec, k) => {
+    const [art, name, did] = spec.split(':'), li = el('li', '', fresh && k === shown - 1 ? 'new' : '');
+    li.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
+    li.append(el('strong', name), el('span', did));
+    list.append(li);
+  });
+  return list;
 }
 
 // 모의고사: 왼쪽은 이어서 공부할 곳, 오른쪽은 회차 목록. 새 회차부터.

@@ -179,7 +179,7 @@ summary { padding: 12px 0; color: var(--text-1); cursor: pointer; }
 .memo .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; }
 .memo .box { padding: 4px 12px; border-radius: 8px; background: var(--point-soft); color: var(--text-1); font-weight: 600; }
 .memo .op { color: var(--point-ink); font-weight: 700; }
-.memo.hide li:not(.open) .answer { visibility: hidden; }
+.hide .memo li:not(.open) .answer { visibility: hidden; }
 .caption { grid-column: 1 / -1; display: grid; justify-items: center; align-content: start; gap: 12px; min-height: 140px; padding: 0 72px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
 .caption::before { content: ""; width: 24px; height: 3px; background: var(--point); }
 .say { max-width: 38em; margin: 0; color: var(--text-1); font-size: 20px; line-height: 1.6; text-wrap: pretty; }
@@ -254,3 +254,20 @@ td { color: var(--text-1); }
 }
 .help { position: fixed; left: 24px; bottom: 24px; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: none; color: var(--text-3); }
 @media (max-width: 720px) { .help { display: none; } }
+/* 왕·정부 구조도 */
+.tree { width: 100%; max-width: 560px; margin: 0; padding: 0; list-style: none; }
+.tree li { position: relative; display: grid; grid-template-columns: 40px minmax(72px, 30%) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 56px; color: var(--text-1); }
+.tree li + li { margin-top: 16px; }
+.tree li + li::before { content: ""; position: absolute; left: 19px; top: -16px; height: 16px; border-left: 2px dashed var(--point-ink); }
+.tree svg { width: 40px; height: 40px; fill: currentColor; stroke: none; }
+.tree .o { fill: var(--bg); }
+.tree strong { line-height: 1.4; }
+.tree span { padding: 8px 12px; border-radius: 12px; background: var(--point-soft); }
+.tree li:last-child, .tree li:last-child strong { color: var(--point-ink); }
+.tree li:last-child span { color: var(--text-1); }
+.tree .new { animation: rise .45s ease-out both; }
+.tree .new::before { animation: draw-down .3s ease-out both; }
+@keyframes draw-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+.recall { display: grid; justify-items: center; gap: 24px; width: 100%; }
+.recall .tree li { color: var(--text-1); cursor: pointer; }
+.recall.hide .tree li:not(.open) span { color: transparent; }
