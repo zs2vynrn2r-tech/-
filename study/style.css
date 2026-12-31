@@ -255,3 +255,12 @@ td { color: var(--text-1); }
 }
 @media (max-height: 600px) { .art { width: 200px; } .caption { min-height: 0; padding-bottom: 8px; } .say { font-size: 16px; } .panel { position: static; height: auto; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* 무료 호스팅 배지(오른쪽 아래 201x64)가 휴대폰에서 버튼을 덮는다. 배지가 있을 때만 그만큼 올린다 */
+:root:has(#nl-badge-frame) { --badge: 64px; }
+@media (max-width: 720px) {
+  #tabs { padding-bottom: calc(env(safe-area-inset-bottom) + var(--badge, 0px)); }
+  #prev, #next { margin-bottom: calc(env(safe-area-inset-bottom) + var(--badge, 0px)); }
+  .sheet { bottom: var(--badge, 0px); }
+  #toast { bottom: calc(80px + var(--badge, 0px)); }
+  .foot { padding-bottom: calc(96px + var(--badge, 0px)); }
+}
