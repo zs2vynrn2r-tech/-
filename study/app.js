@@ -375,11 +375,18 @@ const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></
 function learn(i, step) {
   const c = CHAPTERS[subject][i];
   // 용어마다 배경 → 내용 → 결과로 도식이 이어지고, 외우기는 마지막 1장
-  const slides = [...c.terms.flatMap(([term], t) => {
-    const [why, result, chain] = STORY[term], base = { term, chain, t };
-    const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
-    return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
-  })];
+  // 챕터 순서는 과목이 하나라 SECTIONS의 순서와 같다
+  const sections = SECTIONS[i].split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/));
+  const order = [], slides = sections.flatMap(([, art, title, ids], n) => {
+    const terms = ids.split(',').map(t => c.terms[t]);
+    order.push(...terms);
+    const sec = `${n + 1}. ${title}`;
+    return [{ art, sec, say: terms.map(([term]) => term).join(', ') }, ...terms.flatMap(([term]) => {
+      const [why, result, chain] = STORY[term], base = { term, chain, sec };
+      const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
+      return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
+    })];
+  });
   const kings = CHART[c.name]?.split(';') || [];
   slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1).join(' — ') })), { memorize: true });
   const review = step === -1;
@@ -401,7 +408,7 @@ function learn(i, step) {
   const out = btn('', 'crumb', () => chapter(i));
   out.id = 'leave';
   out.innerHTML = SVG('M15 5l-7 7 7 7');
-  out.append(el('span', s.term ? `${c.name} | ${s.t + 1}. ${s.term}` : s.king ? `${c.name} | 순서 잡기` : c.name));
+  out.append(el('span', s.term ? `${s.sec} | ${s.term}` : s.king ? `${c.name} | 순서 잡기` : c.name));
   top.append(out, bar(step + 1, slides.length, '개념 진행'), el('b', Math.round((step + 1) / slides.length * 100) + '%'));
 
   const stage = el('div', '', 'stage');
@@ -411,7 +418,7 @@ function learn(i, step) {
   caption.append(say);
   if (s.memorize) {
     const list = el('ul', '', 'memo');
-    for (const [term, desc] of c.terms) {
+    for (const [term, desc] of order) {
       const tip = NOTES[term][1], li = el('li', ''), answer = el('div', '', 'answer');
       for (const row of tipRows(tip) || []) {
         const line = el('div', '', 'line');
@@ -436,6 +443,15 @@ function learn(i, step) {
     stage.append(el('h2', '이제 외울 것'), hide, all);
     say.textContent = '가린 뒤에는 이름이나 용어를 누르면 답이 열립니다.';
     caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
+  } else if (s.art) { // 영역이 바뀌는 곳
+    const mark = el('div', '', 'divider');
+    mark.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[s.art]}</svg>`;
+    mark.append(el('h2', s.sec));
+    const trail = el('ol', '');
+    trail.append(...sections.map(([, , title], n) => el('li', `${n + 1}. ${title}`, `${n + 1}. ${title}` === s.sec ? 'now' : '')));
+    mark.append(trail);
+    stage.append(mark);
+    say.textContent = s.say;
   } else if (s.king) {
     stage.append(tree(c.name, s.king, true));
     say.textContent = s.say;

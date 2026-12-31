@@ -41,7 +41,14 @@ assert.strictEqual(plan(35, 0, 44, 30).short, true);
 assert.strictEqual(plan(35, 0, 44, 5).chapters, 0);
 assert.strictEqual(plan(0, 35, 20, 120).papers, 1);
 assert.strictEqual(plan(0, 35, 0, 70).half, true);
-const { STORY, CHART } = require('./story.js'), ART = require('./art.js');
+const { STORY, CHART, SECTIONS } = require('./story.js'), ART = require('./art.js');
+const chapterList = Object.values(require('./questions.js').CHAPTERS).flat();
+assert.strictEqual(SECTIONS.length, chapterList.length);
+SECTIONS.forEach((line, i) => {
+  const parts = line.split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/));
+  assert(parts.every(m => m && ART[m[1]]), '영역 표기 오류: ' + line);
+  assert.deepStrictEqual(parts.flatMap(m => m[3].split(',').map(Number)).sort((a, b) => a - b), chapterList[i].terms.map((_, t) => t), chapterList[i].name + ': 용어가 빠지거나 겹침');
+});
 const names = Object.values(require('./questions.js').CHAPTERS).flat().map(c => c.name);
 for (const [name, list] of Object.entries(CHART)) {
   assert(names.includes(name), '없는 챕터: ' + name);

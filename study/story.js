@@ -222,4 +222,42 @@ const CHART = {
 "조선 후기 정치": "sword:인조:반정으로 즉위;flag:효종:북벌·나선 정벌;people:현종:예송;wall:숙종:환국·백두산정계비;deal:영조:탕평책·균역법;school:정조:규장각·장용영·화성;chain:순조~철종:세도 정치",
 "전두환 ~ 김대중 정부": "vote:이승만:정부 수립·6·25·4·19;office:장면:의원 내각제;factory:박정희:경제 개발·유신;fire:전두환:5·18·6월 항쟁;flag:노태우:북방 외교·유엔 가입;coin:김영삼:금융 실명제·외환 위기;deal:김대중:6·15 남북 정상 회담"
 };
-if (typeof module !== 'undefined') module.exports = { STORY, CHART };
+// 챕터 안의 영역 구분 (챕터 순서대로). '그림 이름 용어번호,...;...' 개념 공부는 이 순서로 나간다.
+const SECTIONS = [
+  'cave 구석기 시대 0,2;pot 신석기 시대 1,3,4',
+  'stone 청동기 시대 0,1,2;crown 고조선 3,4,5;sword 철기 시대 6',
+  'mountain 부여·고구려 0,1;house 옥저·동예 2,3;sprout 삼한 4,5;sun 제천 행사 6',
+  'scroll 나라의 기틀 0,1,2;flag 고구려의 전성기 3,4;sword 수·당과의 전쟁 5',
+  'crown 한성 시대 0,1,2;ship 웅진·사비 시대 3,4,5',
+  'crown 신라의 성장 0,1,2,3;stone 가야 4;flag 삼국 통일 5',
+  'temple 불상과 공예 0,1;mountain 탑과 문화유산 2,3;ship 일본 전파 4',
+  'crown 왕권 강화 0,1,2;crack 신라 말의 혼란 3,4,5',
+  'coin 경제 0,1;people 사회 2;temple 불교와 문화 3,4,5',
+  'flag 건국과 발전 0,1,2;crown 전성기와 멸망 3,4',
+  'coin 경제 0;temple 문화 1,2;school 제도와 교육 3,4',
+  'crown 왕들의 정책 0,1,2,3;office 통치 제도 4,5;fire 문벌 사회의 동요 6',
+  'sword 무신 정권 0,1,2,3;flag 원 간섭기와 개혁 4,5',
+  'sword 거란의 침입 0,1;wall 여진 정벌 2;ship 몽골의 침입 3;fire 홍건적·왜구 4',
+  'coin 경제 0,1,2;people 사회 3,4',
+  'book 교육과 역사책 0,1;temple 불교와 유학 2,3;pen 기술과 예술 4,5',
+  'crown 건국과 왕들 0,1,2,3,4;fire 사림과 사화 5,6',
+  'sword 임진왜란 0,1,2,3;deal 광해군과 호란 4,5',
+  'coin 경제 0,1;pen 과학과 문화 2,3;school 성리학 4,5',
+  'sword 전쟁 뒤의 조선 0,1;people 예송과 환국 2,3;scroll 영조·정조 4,5;chain 세도 정치 6',
+  'sack 세금 제도 0,1,2;sprout 농업과 상업 3,4;fire 새 사상과 농민 봉기 5,6',
+  'book 새로운 학문 0,1,2;pen 서민 문화와 예술 3,4,5',
+  'office 나라 안 개혁 0,1,2;ship 서양과의 충돌 3,4',
+  'ship 개항 0,1;deal 개화와 반대 2,5;fire 임오군란과 갑신정변 3,4',
+  'people 동학 농민 운동 0,1;scroll 갑오·을미개혁 2,3,4',
+  'people 독립 협회 0,1;crown 대한 제국 2,3,4',
+  'deal 러·일 전쟁 무렵 0,1;ban 을사늑약에서 국권 피탈까지 2,3,4',
+  'coin 경제 지키기 0,1,2;school 애국 계몽 단체 3,4',
+  'sword 항일 의병 0,1,2;fire 의거 3,4',
+  'ban 일제의 통치 0,1;flag 1910년대의 저항 2,3;people 3·1 운동과 임시 정부 4,5',
+  'ban 일제의 통치 0,1,2;people 국내의 운동 3,4,5;sword 무장 투쟁과 의거 6,7',
+  'ban 일제의 통치 0,1;fire 저항과 의거 2,3;flag 무장 투쟁과 건국 준비 4,5,6',
+  'flag 정부 수립까지 0,1,2,3;sword 6·25 전쟁 4;vote 독재와 4·19 혁명 5,6',
+  'office 정변과 한·일 협정 0,1;factory 경제 개발 4;ban 유신 체제 3,2,5',
+  'fire 민주화 운동 0,1;vote 민주화 뒤의 정부 2,3,4',
+];
+if (typeof module !== 'undefined') module.exports = { STORY, CHART, SECTIONS };

@@ -296,3 +296,11 @@ dialog.ask::backdrop { background: rgb(0 0 0 / .5); }
 .wrongs strong { color: var(--point-ink); }
 .wrongs p { margin: 4px 0 0; }
 .wrongs.hide li:not(.open) .answer { visibility: hidden; }
+/* 영역 구분 장 */
+.divider { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.divider svg { width: 112px; height: 112px; fill: currentColor; stroke: none; color: var(--point-ink); animation: pop .5s ease-out both; }
+.divider .o { fill: var(--bg); }
+.divider h2 { margin: 0; font-size: 28px; animation: rise .4s .15s ease-out both; }
+.divider ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; animation: rise .4s .3s ease-out both; }
+.divider li { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-3); }
+.divider li.now { border-color: var(--point); background: var(--point-soft); color: var(--point-ink); font-weight: 600; }
