@@ -270,35 +270,23 @@ function chapter(i) {
 // 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
 const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면]. 이 기기에만 둔다.
 const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; // 코드에 적은 고정 문자열만
-const ICONS = [[/(난|전쟁|전투|대첩|운동|의거|항쟁|의병)/, 'M5 21V4m0 1h12l-3 4 3 4H5'], [/(법|령|제$|제도|개혁|조약|정책|사업)/, 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4'], [/(왕$|왕 |정부|조선|발해|고구려|백제|신라|가야|고려)/, 'M4 18h16M4 18L3 7l5 4 4-6 4 6 5-4-1 11']];
-const icon = term => SVG((ICONS.find(([r]) => r.test(term)) || [0, 'M3 9l9-6 9 6zM6 10v8m6-8v8m6-8v8M3 21h18'])[1]);
-
-function node(text, path, cls = 'node') {
-  const n = el('div', '', cls);
-  if (path) n.innerHTML = path;
-  n.append(el('strong', text));
-  return n;
-}
-function diagram(left, label, right) {
-  const d = el('div', '', 'diagram');
-  d.append(left, el('div', label, 'link'), right);
-  return d;
-}
-
-function learn(i, step, open = false) {
+function learn(i, step) {
   const c = CHAPTERS[subject][i];
-  const slides = c.terms.flatMap(([term, desc], t) => {
-    const [explain, tip] = NOTES[term], base = { term, desc, tip, t };
-    return [...explain.split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean).map(say => ({ ...base, say })), { ...base, recall: true }];
-  });
+  // 흐름 1장 → 용어마다 왜 · 모습 · 결과 → 마지막에 외우기 1장
+  const slides = [{ intro: true }, ...c.terms.flatMap(([term], t) => {
+    const [why, result, art] = STORY[term], base = { term, art, t };
+    const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
+    return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
+  }), { memorize: true }];
   if (step === undefined) { // 보던 곳부터
     const saved = store(LESSON());
     step = saved?.[0] === subject && saved[1] === c.name && saved[2] < slides.length ? saved[2] : 0;
   }
-  const s = slides[step];
-  store(LESSON(), [subject, s ? c.name : CHAPTERS[subject][(i + 1) % CHAPTERS[subject].length].name, s ? step : 0]); // 끝냈으면 다음 챕터
-  if (s?.recall && open) {
-    progress['~' + s.term] = [1, Date.now()]; // 끝까지 본 개념
+  const s = slides[step], last = step === slides.length - 1;
+  // 외우기 장까지 봤으면 다음에는 다음 챕터부터
+  store(LESSON(), [subject, last ? CHAPTERS[subject][(i + 1) % CHAPTERS[subject].length].name : c.name, last ? 0 : step]);
+  if (s.part === 2) { // 결과까지 본 개념
+    progress['~' + s.term] = [1, Date.now()];
     store('progress:' + session.user, progress);
     sync();
   }
@@ -307,51 +295,68 @@ function learn(i, step, open = false) {
   const out = btn('', 'crumb', () => chapter(i));
   out.id = 'leave';
   out.innerHTML = SVG('M15 5l-7 7 7 7');
-  out.append(el('span', s ? `${c.name} | ${s.t + 1}. ${s.term}` : c.name));
-  const pct = Math.round(step / slides.length * 100);
-  top.append(out, bar(step, slides.length, '개념 진행'), el('b', pct + '%'));
+  out.append(el('span', s.term ? `${c.name} | ${s.t + 1}. ${s.term}` : c.name));
+  top.append(out, bar(step + 1, slides.length, '개념 진행'), el('b', Math.round((step + 1) / slides.length * 100) + '%'));
 
   const stage = el('div', '', 'stage');
   const say = el('p', '', 'say');
   const caption = el('div', '', 'caption');
   caption.setAttribute('aria-live', 'polite');
   caption.append(say);
-  if (!s) {
-    stage.append(node(`개념 ${c.terms.length}개를 다 봤어요`, SVG('M5 13l4 4L19 7')));
-    say.textContent = '마무리 퀴즈로 외웠는지 확인해 보세요.';
-    caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
-  } else if (!s.recall) {
-    stage.append(diagram(node(s.term, icon(s.term)), '핵심', node(s.desc, SVG('M9 17h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9V17h-7v-3.1A6 6 0 0 1 12 3z'), 'node mean')));
-    say.textContent = s.say;
-  } else if (!open) {
-    const reveal = btn('답 보기', 'reveal', () => learn(i, step, true));
-    stage.append(diagram(node(s.term, icon(s.term)), '떠올리기', reveal));
-    say.textContent = '뜻과 핵심을 소리 내어 말해 보세요.';
-  } else {
-    const rows = tipRows(s.tip);
-    if (rows) {
-      const memo = el('div', '', 'memo');
-      for (const row of rows) {
-        const line = el('div', '');
+  if (s.intro) {
+    const flow = el('ol', '', 'flow');
+    CHAPTER_STORY[c.name].forEach((text, k) => {
+      const li = el('li', '');
+      li.append(el('b', '기승전결'[k]), el('span', text));
+      flow.append(li);
+    });
+    stage.append(el('h2', c.name), flow);
+    say.textContent = '흐름을 먼저 보고, 하나씩 왜 그랬는지 따라가 봅니다.';
+  } else if (s.memorize) {
+    const list = el('ul', '', 'memo');
+    for (const [term, desc] of c.terms) {
+      const tip = NOTES[term][1], li = el('li', ''), answer = el('div', '', 'answer');
+      for (const row of tipRows(tip) || []) {
+        const line = el('div', '', 'line');
         line.append(...row.map((x, k) => el('span', x, k % 2 ? 'op' : 'box')));
-        memo.append(line);
+        answer.append(line);
       }
-      stage.append(node(s.term, icon(s.term)), memo);
-    } else stage.append(diagram(node(s.term, icon(s.term)), '떠올리기', node(s.desc, '', 'node mean')));
-    say.textContent = '외우기 · ' + s.tip;
+      answer.append(el('p', tip), el('small', desc));
+      const name = btn(term, 'name', () => li.classList.toggle('open'));
+      li.append(name, answer);
+      list.append(li);
+    }
+    const hide = btn('가리고 떠올리기', 'btn', () => {
+      const on = list.classList.toggle('hide');
+      hide.textContent = on ? '모두 보기' : '가리고 떠올리기';
+      list.querySelectorAll('.open').forEach(li => li.classList.remove('open'));
+    });
+    stage.append(el('h2', '이제 외울 것'), hide, list);
+    say.textContent = '가린 뒤에는 용어를 누르면 답이 열립니다.';
+    caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
+  } else {
+    const art = el('div', '', 'art');
+    art.innerHTML = `<svg viewBox="0 0 240 160" aria-hidden="true">${A[s.art]}</svg>`; // art.js의 고정 그림만
+    const parts = el('ol', '', 'parts');
+    ['왜 그랬을까', '어떤 모습', '그래서'].forEach((name, k) => {
+      const li = el('li', name);
+      if (k === s.part) li.setAttribute('aria-current', 'step');
+      parts.append(li);
+    });
+    stage.append(art, el('h2', s.term), parts);
+    say.textContent = s.say;
   }
 
-  // 가려진 답이 있으면 '다음'이 먼저 답을 연다
   const prev = btn('', 'side', () => learn(i, step - 1));
-  const next = btn('', 'side', () => s.recall && !open ? learn(i, step, true) : learn(i, step + 1));
+  const next = btn('', 'side', () => learn(i, step + 1));
   prev.id = 'prev';
   next.id = 'next';
   prev.innerHTML = SVG('M15 4l-8 8 8 8');
   next.innerHTML = SVG('M9 4l8 8-8 8');
   prev.setAttribute('aria-label', '이전 장면');
-  next.setAttribute('aria-label', s?.recall && !open ? '답 보기' : '다음 장면');
+  next.setAttribute('aria-label', '다음 장면');
   prev.disabled = !step;
-  next.disabled = !s;
+  next.disabled = last;
 
   let from;
   stage.onpointerdown = e => from = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY];
@@ -365,7 +370,7 @@ function learn(i, step, open = false) {
   const box = el('div', '', 'lesson');
   box.append(top, prev, stage, next, caption);
   show('study', box);
-  (next.disabled ? caption.querySelector('button') : next).focus({ preventScroll: true });
+  (last ? caption.querySelector('button') : next).focus({ preventScroll: true });
 }
 
 // 모의고사: 왼쪽은 이어서 공부할 곳, 오른쪽은 회차 목록. 새 회차부터.
