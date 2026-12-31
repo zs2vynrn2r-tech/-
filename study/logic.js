@@ -14,7 +14,7 @@ function queue(questions, progress, wrongOnly) {
 // 오늘(이 기기 시간) 푼 문제 수와 맞힌 수. 같은 문제는 마지막 결과 한 번만 센다.
 function today(progress, now = Date.now()) {
   const day = new Date(now).toDateString();
-  const done = Object.entries(progress).filter(([k, v]) => !'@#!'.includes(k[0]) && new Date(v[1]).toDateString() === day).map(e => e[1]);
+  const done = Object.entries(progress).filter(([k, v]) => !'@#!~'.includes(k[0]) && new Date(v[1]).toDateString() === day).map(e => e[1]);
   return { total: done.length, right: done.filter(v => v[0] === 1).length };
 }
 // 공부한 날은 '@2026-12-30': [푼 횟수, 시각] 으로 남긴다. (문제 기록은 마지막 시각만 남아 달력에 못 쓴다)
@@ -58,4 +58,34 @@ function examScore(level, marks, key, scores) {
   const step = points >= 80 ? 0 : points >= 70 ? 1 : points >= 60 ? 2 : -1;
   return { points, rank: step < 0 ? '불합격' : `${(level === '심화' ? 1 : 4) + step}급` };
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf };
+// 외우기 문장에 'A=B', 'A→B' 꼴이 있으면 그림 한 줄씩으로. 조금이라도 애매하면 null (뜻을 그대로 보여 준다)
+function tipRows(tip) {
+  let s = tip.split(/\.(?:\s+|$)/).find(x => /[=→]/.test(x));
+  if (!s) return null;
+  s = s.replace(/[“”"]/g, '').trim();
+  let parts = s.split(/,\s+|\s+\/\s+/);
+  if (!parts.every(p => /[=→]/.test(p))) parts = [s];
+  if (parts.length > 4) return null;
+  const rows = parts.map(p => p.split(/\s*([=→])\s*/));
+  const depth = t => [...t].reduce((n, c) => n + (c === '(') - (c === ')'), 0);
+  // 괄호가 갈리거나, 화살표 사이에 쉼표 목록이 끼면 순서 관계를 잘못 말할 수 있다
+  const bad = (t, i) => i % 2 === 0 && (!t || t.length > 30 || depth(t) || t.includes(','));
+  return rows.some(r => r.length > 7 || r.some(bad)) ? null : rows;
+}
+// 관리자 표 한 줄. data는 다른 사람이 올린 값이라 모양을 믿지 않는다.
+function summary(data, answers) {
+  const out = { solved: 0, concepts: 0, last: '', exams: {} };
+  for (const [k, v] of Object.entries(data || {})) {
+    if (!Array.isArray(v)) continue;
+    if (k[0] === '@') {
+      out.solved += Number(v[0]) || 0;
+      if (k.slice(1) > out.last) out.last = k.slice(1);
+    } else if (k[0] === '~') out.concepts++;
+    else if (k[0] === '!') {
+      const [level, round] = k.slice(1).split(':'), official = answers[level]?.[round];
+      if (official && typeof v[2] === 'string') out.exams[`${level} ${round}회`] = examScore(level, v[2], ...official).points;
+    }
+  }
+  return out;
+}
+if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary };

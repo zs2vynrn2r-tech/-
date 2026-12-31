@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf } = require('./logic.js');
+const { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary } = require('./logic.js');
 const { CHAPTERS, QUESTIONS: Q } = require('./questions.js');
 const all = Object.values(Q).flat();
 const NOTES = require('./notes.js'), terms = Object.values(CHAPTERS).flat().flatMap(c => c.terms.map(t => t[0]));
@@ -27,6 +27,15 @@ assert.deepStrictEqual(today({ '#한능검:8조법': [1, now] }, now), { total: 
 assert.deepStrictEqual(grade('12045', '12345'), { right: 4, wrong: [3] });
 assert.deepStrictEqual(today({ '!심화:73': [40, now] }, now), { total: 0, right: 0 });
 const ANSWERS = require('./answers.js');
+assert.strictEqual(tipRows('3·1 운동은 1919년'), null);
+assert.deepStrictEqual(tipRows('3·1 = 1919.'), [['3·1', '=', '1919']]);
+assert.strictEqual(tipRows('금관→법흥, 대가야→진흥 순'.replace(', ', ',')), null);
+assert.strictEqual(tipRows('8조법(살인=사형)'), null);
+assert.deepStrictEqual(today({ '~8조법': [1, now] }, now), { total: 0, right: 0 });
+const key73 = ANSWERS['심화']['73'];
+assert.deepStrictEqual(summary({ '@2026-01-02': [3, 1], '@2026-01-01': [2, 1], '~a': [1, 1], '!심화:73': [50, 1, key73[0]], '!심화:999': [1, 1, '1'], x: 5 }, ANSWERS),
+  { solved: 5, concepts: 1, last: '2026-01-02', exams: { '심화 73회': 100 } });
+assert.deepStrictEqual(summary(null, ANSWERS), { solved: 0, concepts: 0, last: '', exams: {} });
 for (const [level, rounds] of Object.entries(ANSWERS)) {
   assert(Object.keys(rounds).length >= 10, level);
   for (const [round, [key, scores]] of Object.entries(rounds)) {

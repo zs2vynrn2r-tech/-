@@ -116,10 +116,12 @@ function empty(title, hint, action) {
   return e;
 }
 
-// 화면: home · quiz · study · result · record · list. 공부하거나 푸는 동안에는 탭 바를 숨긴다.
+// 화면: home · quiz · study · exam · result · record · list · admin. 공부하거나 푸는 동안에는 탭 바를 숨긴다.
 function show(name, ...children) {
   view = name;
-  $('tabs').hidden = name === 'quiz' || name === 'study';
+  const full = name === 'study' || name === 'exam'; // 화면 전체를 쓰는 두 화면
+  document.body.classList.toggle('full', full);
+  $('tabs').hidden = name === 'quiz' || full;
   for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.view === name);
   $('screen').replaceChildren(...children);
   scrollTo(0, 0);
@@ -142,7 +144,7 @@ function home() {
     const actions = el('div', '', 'actions');
     actions.append(btn('챕터 공부', 'btn primary', () => { subject = name; chapters(); }), btn('섞어 10문제', 'btn', () => { subject = name; start(); }));
     if (wrong) actions.append(btn(`오답 ${wrong}`, 'btn', () => { subject = name; start(wrongOf(name)); }));
-    actions.append(btn('기출 채점', 'btn', () => omr(name)));
+    actions.append(btn('모의고사', 'btn', () => { subject = name; mockExam(); }));
     card.append(icon, info, actions);
     return card;
   });
@@ -151,17 +153,17 @@ function home() {
 
 // 기출 채점: 문제지는 공식 사이트에서 따로 열고, 여기서는 고른 답과 정답표만 다룬다. 문제 원문은 저장하지 않는다.
 const COUNT = 50;
-function omr(exam, level = '심화', round = '') {
+function omr(name, level = '심화', round = '') {
   const choices = level === '심화' ? 5 : 4, official = ANSWERS[level];
   const head = el('div', '', 'head');
-  head.append(btn('‹ 홈', 'text', home), el('strong', exam + ' 채점'), el('span', ''));
+  head.append(btn('‹ 모의고사', 'text', () => mockExam(level)), el('strong', name + ' 채점'), el('span', ''));
   const roundInput = el('select', '');
   roundInput.append(new Option('회차를 고르세요', ''));
   for (const n of Object.keys(official).sort((a, b) => b - a)) roundInput.append(new Option(`제${n}회`, n));
   if (!official[round]) round = '';
   roundInput.value = round;
   roundInput.setAttribute('aria-label', '회차');
-  roundInput.onchange = () => omr(exam, level, roundInput.value);
+  roundInput.onchange = () => omr(name, level, roundInput.value);
   const source = el('p', '국사편찬위원회 공개 정답으로 채점합니다. 문제 출처: 국사편찬위원회 한국사능력검정시험.');
   const paper = el('a', '', 'btn wide paper');
   if (round) {
@@ -180,7 +182,7 @@ function omr(exam, level = '심화', round = '') {
     const path = paperPdf(level, Number(round));
     signed(path).then(url => pdf.href = url).catch(() => pdf.textContent = 'PDF를 불러오지 못했어요. 회차를 다시 골라 주세요.');
   }
-  const top = [head, source, segmented(['심화', '기본'], level, l => omr(exam, l, roundInput.value), '시험 종류'), roundInput, ...(pdf.textContent ? [pdf] : []), ...(round ? [paper] : [])];
+  const top = [head, source, segmented(['심화', '기본'], level, l => omr(name, l, roundInput.value), '시험 종류'), roundInput, ...(pdf.textContent ? [pdf] : []), ...(round ? [paper] : [])];
   const id = `!${level}:${Number(round)}`;
   if (!round) return show('omr', ...top, empty('회차를 먼저 골라 주세요', '회차마다 답이 따로 저장됩니다.'));
 
@@ -207,7 +209,15 @@ function omr(exam, level = '심화', round = '') {
   const out = el('div', '', 'card');
   out.hidden = true;
   out.setAttribute('role', 'status');
+  let sure = false; // 빈칸이 있으면 한 번 알려 주고, 다시 누르면 채점
   const mark = () => {
+    const blank = marks.indexOf('0');
+    if (blank >= 0 && !sure) {
+      sure = true;
+      rows[blank].scrollIntoView({ block: 'center' });
+      rows[blank].querySelector('button').focus({ preventScroll: true });
+      return toast(`안 고른 문제가 ${marks.filter(m => m === '0').length}개 있어요. 그대로 채점하려면 한 번 더 누르세요.`);
+    }
     const [answers, scores] = official[round];
     out.hidden = false;
     const { right, wrong } = grade(marks.join(''), answers);
@@ -224,14 +234,21 @@ function omr(exam, level = '심화', round = '') {
 }
 
 function chapters() {
-  let era, no = 0;
-  const items = CHAPTERS[subject].flatMap((c, i) => {
-    const title = c.era !== era ? [el('h2', era = c.era)] : [];
-    no = title.length ? 1 : no + 1; // 시대 안에서 1교시부터
-    const right = c.q.filter(q => progress[q[0]]?.[0] === 1).length;
-    const b = btn('', 'card chapter', () => chapter(i));
-    b.append(el('strong', era ? `${no}교시 · ${c.name}` : `${no}. ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `개념 ${c.terms.length}개 · 문제 ${right}/${c.q.length}`));
-    return [...title, b];
+  const eras = new Map();
+  CHAPTERS[subject].forEach((c, i) => (eras.get(c.era || subject) || eras.set(c.era || subject, []).get(c.era || subject)).push([c, i]));
+  let opened = false;
+  const items = [...eras].map(([era, list]) => {
+    const box = el('details', '', 'era');
+    const done = list.filter(([c]) => c.q.every(q => progress[q[0]]?.[0] === 1)).length;
+    box.append(el('summary', `${era} · ${done}/${list.length}`));
+    if (!opened && done < list.length) box.open = opened = true;
+    list.forEach(([c, i], n) => {
+      const right = c.q.filter(q => progress[q[0]]?.[0] === 1).length;
+      const b = btn('', 'card chapter', () => chapter(i));
+      b.append(el('strong', `${n + 1}교시 · ${c.name}`), bar(right, c.q.length, c.name + ' 맞힌 문제'), el('small', `개념 ${c.terms.length}개 · 문제 ${right}/${c.q.length}`));
+      box.append(b);
+    });
+    return box;
   });
   const head = el('div', '', 'head');
   head.append(btn('‹ 홈', 'text', home), el('strong', subject), el('span', ''));
@@ -250,31 +267,188 @@ function chapter(i) {
     el('h2', '한눈에 보기'), dl);
 }
 
-// 개념 공부: 개념마다 이해하기 → 가리고 떠올리기 → 확인. → / ← 또는 아래 버튼으로 넘긴다.
-function learn(i, step = 0) {
-  const { terms } = CHAPTERS[subject][i];
-  const at = Math.floor(step / 3), phase = step % 3;
-  const head = el('div', '', 'head');
-  head.append(btn('‹ 나가기', 'text', () => chapter(i)), el('strong', '개념 공부'), el('span', `${Math.min(at + 1, terms.length)} / ${terms.length}`));
-  const row = el('div', '', 'actions');
-  const prev = btn('← 이전', 'btn', () => learn(i, step - 1));
-  prev.id = 'prev';
-  prev.disabled = !step;
-  if (at >= terms.length) {
-    row.append(prev);
-    return show('study', head, empty('개념을 다 봤어요', '마무리 퀴즈로 외웠는지 확인해 보세요.', btn('마무리 퀴즈', 'btn primary', () => closing(i))), row);
+// 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
+const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면]. 이 기기에만 둔다.
+const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; // 코드에 적은 고정 문자열만
+const ICONS = [[/(난|전쟁|전투|대첩|운동|의거|항쟁|의병)/, 'M5 21V4m0 1h12l-3 4 3 4H5'], [/(법|령|제$|제도|개혁|조약|정책|사업)/, 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4'], [/(왕$|왕 |정부|조선|발해|고구려|백제|신라|가야|고려)/, 'M4 18h16M4 18L3 7l5 4 4-6 4 6 5-4-1 11']];
+const icon = term => SVG((ICONS.find(([r]) => r.test(term)) || [0, 'M3 9l9-6 9 6zM6 10v8m6-8v8m6-8v8M3 21h18'])[1]);
+
+function node(text, path, cls = 'node') {
+  const n = el('div', '', cls);
+  if (path) n.innerHTML = path;
+  n.append(el('strong', text));
+  return n;
+}
+function diagram(left, label, right) {
+  const d = el('div', '', 'diagram');
+  d.append(left, el('div', label, 'link'), right);
+  return d;
+}
+
+function learn(i, step, open = false) {
+  const c = CHAPTERS[subject][i];
+  const slides = c.terms.flatMap(([term, desc], t) => {
+    const [explain, tip] = NOTES[term], base = { term, desc, tip, t };
+    return [...explain.split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean).map(say => ({ ...base, say })), { ...base, recall: true }];
+  });
+  if (step === undefined) { // 보던 곳부터
+    const saved = store(LESSON());
+    step = saved?.[0] === subject && saved[1] === c.name && saved[2] < slides.length ? saved[2] : 0;
   }
-  const [term, desc] = terms[at], [explain, tip] = NOTES[term];
-  const card = el('article', '', 'card learn');
-  card.setAttribute('aria-live', 'polite');
-  card.append(el('small', ['이해하기', '가리고 떠올리기', '확인'][phase]), el('h2', term));
-  if (phase === 1) card.append(el('p', '뜻과 핵심을 소리 내어 말해 보세요.', 'hint'));
-  else card.append(el('p', desc, 'key'), ...(phase ? [] : [el('p', explain)]), el('p', '외우기 · ' + tip, 'tip'));
-  const next = btn(['가리고 외우기 →', '확인하기 →', '다음 개념 →'][phase], 'btn primary', () => learn(i, step + 1));
+  const s = slides[step];
+  store(LESSON(), [subject, s ? c.name : CHAPTERS[subject][(i + 1) % CHAPTERS[subject].length].name, s ? step : 0]); // 끝냈으면 다음 챕터
+  if (s?.recall && open) {
+    progress['~' + s.term] = [1, Date.now()]; // 끝까지 본 개념
+    store('progress:' + session.user, progress);
+    sync();
+  }
+
+  const top = el('div', '', 'ltop');
+  const out = btn('', 'crumb', () => chapter(i));
+  out.id = 'leave';
+  out.innerHTML = SVG('M15 5l-7 7 7 7');
+  out.append(el('span', s ? `${c.name} | ${s.t + 1}. ${s.term}` : c.name));
+  const pct = Math.round(step / slides.length * 100);
+  top.append(out, bar(step, slides.length, '개념 진행'), el('b', pct + '%'));
+
+  const stage = el('div', '', 'stage');
+  const say = el('p', '', 'say');
+  const caption = el('div', '', 'caption');
+  caption.setAttribute('aria-live', 'polite');
+  caption.append(say);
+  if (!s) {
+    stage.append(node(`개념 ${c.terms.length}개를 다 봤어요`, SVG('M5 13l4 4L19 7')));
+    say.textContent = '마무리 퀴즈로 외웠는지 확인해 보세요.';
+    caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
+  } else if (!s.recall) {
+    stage.append(diagram(node(s.term, icon(s.term)), '핵심', node(s.desc, SVG('M9 17h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9V17h-7v-3.1A6 6 0 0 1 12 3z'), 'node mean')));
+    say.textContent = s.say;
+  } else if (!open) {
+    const reveal = btn('답 보기', 'reveal', () => learn(i, step, true));
+    stage.append(diagram(node(s.term, icon(s.term)), '떠올리기', reveal));
+    say.textContent = '뜻과 핵심을 소리 내어 말해 보세요.';
+  } else {
+    const rows = tipRows(s.tip);
+    if (rows) {
+      const memo = el('div', '', 'memo');
+      for (const row of rows) {
+        const line = el('div', '');
+        line.append(...row.map((x, k) => el('span', x, k % 2 ? 'op' : 'box')));
+        memo.append(line);
+      }
+      stage.append(node(s.term, icon(s.term)), memo);
+    } else stage.append(diagram(node(s.term, icon(s.term)), '떠올리기', node(s.desc, '', 'node mean')));
+    say.textContent = '외우기 · ' + s.tip;
+  }
+
+  // 가려진 답이 있으면 '다음'이 먼저 답을 연다
+  const prev = btn('', 'side', () => learn(i, step - 1));
+  const next = btn('', 'side', () => s.recall && !open ? learn(i, step, true) : learn(i, step + 1));
+  prev.id = 'prev';
   next.id = 'next';
-  row.append(prev, next);
-  show('study', head, bar(at, terms.length, '개념 진행'), card, row);
-  next.focus({ preventScroll: true });
+  prev.innerHTML = SVG('M15 4l-8 8 8 8');
+  next.innerHTML = SVG('M9 4l8 8-8 8');
+  prev.setAttribute('aria-label', '이전 장면');
+  next.setAttribute('aria-label', s?.recall && !open ? '답 보기' : '다음 장면');
+  prev.disabled = !step;
+  next.disabled = !s;
+
+  let from;
+  stage.onpointerdown = e => from = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY];
+  stage.onpointerup = e => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1];
+    from = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev).click();
+  };
+
+  const box = el('div', '', 'lesson');
+  box.append(top, prev, stage, next, caption);
+  show('study', box);
+  (next.disabled ? caption.querySelector('button') : next).focus({ preventScroll: true });
+}
+
+// 모의고사: 왼쪽은 이어서 공부할 곳, 오른쪽은 회차 목록. 새 회차부터.
+let moreRounds = false;
+function mockExam(level = '심화') {
+  const official = ANSWERS[level], list = Object.keys(official).map(Number).sort((a, b) => b - a);
+  const chaptersList = CHAPTERS[subject], saved = store(LESSON());
+  let at = saved?.[0] === subject ? chaptersList.findIndex(c => c.name === saved[1]) : -1;
+  const step = at < 0 ? 0 : saved[2];
+  if (at < 0) at = Math.max(0, chaptersList.findIndex(c => c.terms.some(([t]) => !progress['~' + t])));
+  const terms = chaptersList.flatMap(c => c.terms), seen = terms.filter(([t]) => progress['~' + t]).length;
+
+  const panel = el('aside', '', 'panel');
+  const resume = el('div', '', 'resume');
+  resume.append(el('small', seen || step ? '이어서' : '처음이에요'), el('h2', `${String(at + 1).padStart(2, '0')}  ${chaptersList[at].name}`), el('p', step ? `장면 ${step + 1}부터` : '처음부터'));
+  const circle = ring(seen, terms.length, '개념 학습');
+  circle.querySelector('strong').textContent = Math.floor(seen / terms.length * 100) + '%';
+  circle.querySelector('small').textContent = `개념 ${seen}/${terms.length}`;
+  panel.append(btn('‹ ' + subject, 'text back', home), resume, circle, btn(seen || step ? '이어서 보기 ›' : '개념 학습 시작 ›', 'cta', () => learn(at)));
+
+  const taken = n => progress[`!${level}:${n}`], drafting = n => store(`omr:${session.user}:!${level}:${n}`) && !taken(n);
+  const shown = list.filter((n, i) => moreRounds || i < 5 || taken(n) || drafting(n));
+  const next = list.find(n => paperUrl(level, n) && !taken(n));
+  const rounds = el('ul', '', 'rounds');
+  for (const n of shown) {
+    const li = el('li', ''), info = el('div', ''), record = taken(n);
+    let status = drafting(n) ? '풀던 답이 있어요' : '아직 안 풀었어요';
+    if (record) {
+      if (typeof record[2] === 'string') {
+        const { points, rank } = examScore(level, record[2], ...official[n]);
+        const top = level === '심화' ? '1급' : '4급';
+        status = `${points}점 · ${rank}${points < 80 ? ` · ${top}까지 ${80 - points}점` : ''}`;
+      } else status = `${record[0]}문제 맞힘`;
+    }
+    info.append(el('strong', `제${n}회`), el('small', status + (paperUrl(level, n) ? '' : ' · 문제지 없음')));
+    const pdf = btn('', 'pdf', () => openPdf(pdf, level, n));
+    pdf.innerHTML = SVG('M12 4v11m-5-5 5 5 5-5M5 20h14');
+    pdf.setAttribute('aria-label', `제${n}회 ${level} 문제지 PDF 열기${level === '기본' && n === 71 ? ' (24번 없음)' : ''}`);
+    if (!paperUrl(level, n)) pdf.style.visibility = 'hidden';
+    const take = btn(drafting(n) ? '이어 풀기 ›' : 'OMR ›', n === next ? 'take main' : 'take', () => omr(subject, level, String(n)));
+    li.append(el('b', n), info, pdf, take);
+    rounds.append(li);
+  }
+  const body = el('div', '', 'exams');
+  body.append(el('h1', '모의고사'), segmented(['심화', '기본'], level, l => { moreRounds = false; mockExam(l); }, '시험 종류'), rounds);
+  if (shown.length < list.length) body.append(btn(`지난 회차 ${list.length - shown.length}개 더 보기`, 'btn wide', () => { moreRounds = true; mockExam(level); }));
+  body.append(el('small', '국사편찬위원회 공개 정답으로 채점합니다. 문제 출처: 국사편찬위원회 한국사능력검정시험.'));
+  const box = el('div', '', 'exam');
+  box.append(panel, body);
+  show('exam', box);
+}
+
+// 창은 누른 순간 열어야 팝업 차단에 안 걸린다. 주소(1시간짜리)는 그 뒤에 받는다.
+async function openPdf(button, level, round) {
+  const w = window.open('', '_blank');
+  if (!w) return toast('팝업이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.');
+  w.opener = null;
+  w.document.body.textContent = '문제지를 불러오는 중…';
+  button.disabled = true;
+  try { w.location.replace(await signed(paperPdf(level, round))); }
+  catch { w.close(); toast('PDF를 불러오지 못했어요. 다시 눌러 주세요.'); }
+  button.disabled = false;
+}
+
+// 관리자 화면. 누가 볼 수 있는지는 서버(admin_report)가 정한다. 다른 계정에는 빈 목록이 온다.
+const report = async () => (await api('rpc/admin_report', { method: 'POST', body: '{}' })).json();
+function table(heads, rows) {
+  const wrap = el('div', '', 'card scroll'), t = el('table', '');
+  const line = (cells, tag) => { const tr = el('tr', ''); tr.append(...cells.map(c => el(tag, c))); return tr; };
+  t.append(line(heads, 'th'), ...rows.map(r => line(r, 'td')));
+  wrap.append(t);
+  return wrap;
+}
+async function admin() {
+  let users;
+  try { users = (await report()).map(u => ({ name: u.name, ...summary(u.data, ANSWERS) })); }
+  catch { return toast('기록을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+  users.sort((a, b) => b.solved - a.solved || a.name.localeCompare(b.name));
+  const rounds = [...new Set(users.flatMap(u => Object.keys(u.exams)))].sort().reverse();
+  show('admin', el('h1', '친구들 기록'),
+    el('h2', '순위'), table(['순위', '아이디', '푼 문항', '본 개념', '마지막 공부'], users.map((u, i) => [i + 1, u.name, u.solved, u.concepts, u.last || '-'])),
+    el('h2', '모의고사 (점수)'), rounds.length ? table(['아이디', ...rounds], users.map(u => [u.name, ...rounds.map(r => u.exams[r] ?? '-')])) : empty('아직 채점한 회차가 없어요', '누가 채점하면 여기에 점수가 보입니다.'),
+    el('small', '본 개념은 이번 업데이트 뒤부터 셉니다.'));
 }
 
 const closing = i => start(CHAPTERS[subject][i].q, () => chapter(i), '챕터로');
@@ -414,6 +588,7 @@ async function enter() {
   $('study').hidden = $('logout').hidden = false;
   progress = store('progress:' + session.user) || {};
   home();
+  report().then(rows => $('admin').hidden = !rows.length).catch(() => {});
   await sync();
   if (view === 'home') home(); // 다른 화면에 있으면 다시 그리지 않는다
 }
@@ -443,6 +618,8 @@ $('login').onsubmit = async e => {
   button.disabled = false;
 };
 
+$('admin').onclick = admin;
+
 $('logout').onclick = () => { localStorage.removeItem('session'); location.reload(); };
 
 $('theme').onclick = () => {
@@ -453,7 +630,7 @@ $('theme').onclick = () => {
 // 개념 공부는 ← →, 문제는 숫자 1~4로 고르기. 다음 문제는 포커스가 가 있어 Enter로 넘어간다.
 addEventListener('keydown', e => {
   if (e.target.matches('input') || $('study').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (view === 'study') $({ ArrowRight: 'next', ArrowLeft: 'prev' }[e.key])?.click();
+  if (view === 'study') $({ ArrowRight: 'next', ArrowLeft: 'prev', Escape: 'leave' }[e.key])?.click();
   document.querySelectorAll('.choice')[Number(e.key) - 1]?.click();
 });
 

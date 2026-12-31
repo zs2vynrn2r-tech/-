@@ -15,3 +15,14 @@ create policy "own row" on public.study_progress for all to authenticated
 insert into storage.buckets (id, name, public) values ('papers', 'papers', false);
 create policy "study reads papers" on storage.objects for select to authenticated
   using (bucket_id = 'papers' and (select auth.jwt()->'app_metadata'->>'study') = 'true');
+
+-- 관리자 화면 (이미 적용됨, admin_report): jaden 계정만 친구들의 아이디와 기록을 읽는다.
+create function public.admin_report() returns table(name text, data jsonb)
+language sql stable security definer set search_path = '' as $$
+  select split_part(u.email, '@', 1), coalesce(p.data, '{}'::jsonb)
+  from auth.users u left join public.study_progress p on p.user_id = u.id
+  where u.raw_app_meta_data->>'study' = 'true'
+    and exists (select 1 from auth.users a where a.id = (select auth.uid()) and a.email = 'jaden@study.example.com')
+$$;
+revoke execute on function public.admin_report() from public, anon;
+grant execute on function public.admin_report() to authenticated;
