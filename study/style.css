@@ -280,7 +280,7 @@ td { color: var(--text-1); }
 .divider .when { margin: -8px 0 0; color: var(--point-ink); font-weight: 700; }
 .eras { width: 100%; max-width: 620px; border-collapse: collapse; table-layout: fixed; font-size: 14px; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .eras th, .eras td { padding: 8px 6px; border: 1px solid var(--border); vertical-align: top; white-space: pre-line; color: var(--text-1); }
-.eras th:first-child { width: 52px; color: var(--point-ink); }
+.eras th:first-child { width: 62px; color: var(--point-ink); }
 .eras .mine { background: var(--point-soft); font-weight: 600; }
 .recall.hide .eras td { color: transparent; }
 .recall.hide .timeline li:not(.open) span { color: transparent; }

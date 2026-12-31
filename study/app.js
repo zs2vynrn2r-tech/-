@@ -392,11 +392,15 @@ function learn(i, step) {
   const [video, points, dates] = LECTURE[c.name];
   // 왕은 한 명씩 따로 보고, 끝에서 순서를 한눈에 모아 본다
   const eras = ERA[c.name]?.split(';'), table = TABLES[c.name];
+  const compare = (COMPARE[c.name] || []).map(x => {
+    const [text, mine = -1] = [].concat(x), [[corner, ...heads], ...rows] = text.split(';').map(r => r.split('|'));
+    return [[heads, ...rows], mine, corner];
+  });
   slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1, 3).join(' — ') })),
     ...(kings.length ? [{ head: '한눈에', say: '왕의 순서를 한 번에 훑어보세요.' }] : []),
     ...(table ? [{ head: '세기별 비교', say: '같은 때에 다른 나라에서는 누가 있었는지 가로로 읽어 보세요.' }] : []),
     ...(dates ? [{ head: '연표', say: '때를 묶어서, 위에서 아래로 일어난 순서입니다.' }] : []),
-    { head: '강의 핵심', say: "최태성TV '7일의 기적' 강의를 짧게 다시 적었습니다." }, { memorize: true });
+    { head: '강의 핵심', say: "최태성TV '7일의 기적' 강의를 짧게 다시 적었습니다." }, ...compare.map(t => ({ head: '한눈 비교', table: t, say: '다른 점만 골라 가로로 비교해 보세요.' })), { memorize: true });
   const review = step === -1;
   if (review) step = slides.length - 1;
   if (step === undefined) { // 보던 곳부터
@@ -443,6 +447,7 @@ function learn(i, step) {
     if (kings.length) all.append(tree(c.name));
     if (table) all.append(eraTable(table));
     if (dates) all.append(timeline(dates));
+    all.append(...compare.map(eraTable));
     all.append(list);
     hide.onclick = () => {
       const on = all.classList.toggle('hide');
@@ -467,6 +472,9 @@ function learn(i, step) {
     say.textContent = s.say;
   } else if (s.head === '세기별 비교') {
     stage.append(el('h2', s.head), eraTable(table));
+    say.textContent = s.say;
+  } else if (s.head === '한눈 비교') {
+    stage.append(el('h2', s.head), eraTable(s.table));
     say.textContent = s.say;
   } else if (s.head === '연표') {
     stage.append(el('h2', s.head), timeline(dates));
@@ -565,13 +573,13 @@ function timeline(dates) {
 }
 
 // 열 하나(이 챕터의 나라)를 강조한 세기별 표
-function eraTable([[heads, ...rows], mine]) {
+function eraTable([[heads, ...rows], mine, corner = '세기']) {
   const t = el('table', '', 'eras'), row = (cells, tag) => {
     const tr = el('tr', '');
-    tr.append(...cells.map((x, k) => el(k && tag === 'td' ? 'td' : 'th', x.replaceAll('/', '\n'), k === mine + 1 ? 'mine' : '')));
+    tr.append(...cells.map((x, k) => el(k && tag === 'td' ? 'td' : 'th', x.replaceAll('/', '\n'), k && k === mine + 1 ? 'mine' : '')));
     return tr;
   };
-  t.append(row(['세기', ...heads], 'th'), ...rows.map(r => row(r, 'td')));
+  t.append(row([corner, ...heads], 'th'), ...rows.map(r => row(r, 'td')));
   return t;
 }
 
