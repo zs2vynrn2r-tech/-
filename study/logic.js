@@ -78,6 +78,14 @@ function tipRows(tip) {
 // 2027년 [회차, 시험일, 접수 시작, 접수 끝]. 모르는 접수일은 비워 둔다. 해가 바뀌면 여기를 갈아 끼운다.
 const EXAM_DATES = [[82, '2027-02-13', '2027-01-12', '2027-01-19'], [83, '2027-05-23', '2027-04-20', '2027-04-27'],
   [84, '2027-08-07', '2027-07-06', '2027-07-13'], [85, '2027-10-16', '2027-09-06', '2027-09-13'], [86, '2027-11-27']];
+// '기원전 108년' → '기원전 2세기'. 1900년부터는 10년 단위
+function era(year) {
+  if (year.includes('만 년 전') || /기원전 \d{4}/.test(year)) return '선사 시대';
+  const bc = year.includes('기원전'), century = year.match(/(\d+)세기/), n = parseInt(year.match(/\d+/)[0], 10);
+  if (!bc && n >= 1900) return `${n - n % 10}년대`;
+  return (bc ? '기원전 ' : '') + (century ? century[1] : Math.ceil(n / 100)) + '세기';
+}
+
 function nextExam(now = Date.now()) {
   const start = new Date(now).setHours(0, 0, 0, 0);
   for (const [round, date, from, to] of EXAM_DATES) {
@@ -120,4 +128,4 @@ function summary(data, answers) {
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan };
+if (typeof module !== 'undefined') module.exports = { era, merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan };

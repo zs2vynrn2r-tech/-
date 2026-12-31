@@ -43,16 +43,29 @@ assert.strictEqual(plan(0, 35, 20, 120).papers, 1);
 assert.strictEqual(plan(0, 35, 0, 70).half, true);
 const { STORY, CHART, SECTIONS } = require('./story.js'), ART = require('./art.js');
 const chapterList = Object.values(require('./questions.js').CHAPTERS).flat();
-assert.strictEqual(SECTIONS.length, chapterList.length);
-SECTIONS.forEach((line, i) => {
-  const parts = line.split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/));
-  assert(parts.every(m => m && ART[m[1]]), '영역 표기 오류: ' + line);
-  assert.deepStrictEqual(parts.flatMap(m => m[3].split(',').map(Number)).sort((a, b) => a - b), chapterList[i].terms.map((_, t) => t), chapterList[i].name + ': 용어가 빠지거나 겹침');
-});
+for (const [name, line] of Object.entries(SECTIONS)) {
+  const chapter = chapterList.find(c => c.name === name), parts = line.split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/));
+  assert(chapter && parts.every(m => m && ART[m[1]]), '영역 표기 오류: ' + line);
+  assert.deepStrictEqual(parts.flatMap(m => m[3].split(',').map(Number)).sort((a, b) => a - b), chapter.terms.map((_, t) => t), name + ': 용어가 빠지거나 겹침');
+}
 const names = Object.values(require('./questions.js').CHAPTERS).flat().map(c => c.name);
+const { LECTURE } = require('./lecture.js');
+const { era } = require('./logic.js'), { ERA, TABLES } = require('./story.js');
+assert.deepStrictEqual(['기원전 8000년경', '기원전 108년', '기원전 5세기경', '676년', '700년', '701년', '1281년경', '1919년'].map(era), ['선사 시대', '기원전 2세기', '기원전 5세기', '7세기', '7세기', '8세기', '13세기', '1910년대']);
+assert.deepStrictEqual(Object.keys(ERA), Object.keys(CHART));
+for (const [name, list] of Object.entries(CHART)) assert.strictEqual(ERA[name].split(';').length, list.split(';').length, name + ' 왕의 때');
+for (const [name, [[heads, ...rows], mine]] of Object.entries(TABLES)) assert(names.includes(name) && heads[mine] && rows.every(r => r.length === heads.length + 1), name + ' 표');
+assert.deepStrictEqual(Object.keys(LECTURE), names, '강의 요약이 챕터와 어긋남');
+assert.strictEqual(new Set(Object.values(LECTURE).map(l => l[0])).size, names.length, '영상 ID 중복');
+for (const [name, [id, points, dates]] of Object.entries(LECTURE)) {
+  assert(/^[\w-]{11}$/.test(id) && points.split(';').length >= 4, name);
+  assert(dates || /성장|문화/.test(name), name + ': 연표 없음');
+  const years = dates ? dates.split(';').map(row => { assert(/^[^:]+(년|세기)[^:]*:.+/.test(row), name + ': ' + row); return (/기원전|만 년 전/.test(row.split(':')[0]) ? -1 : 1) * parseInt(row.replace(/[^0-9]*(\d+).*/, '$1'), 10) * (row.includes('만 년') ? 10000 : /^[^:]*세기/.test(row) ? 100 : 1); }) : [];
+  assert.deepStrictEqual(years, [...years].sort((a, b) => a - b), name + ': 연표 순서');
+}
 for (const [name, list] of Object.entries(CHART)) {
   assert(names.includes(name), '없는 챕터: ' + name);
-  for (const spec of list.split(';')) assert(spec.split(':').length === 3 && ART[spec.split(':')[0]], '구조도가 잘못됨: ' + spec);
+  for (const spec of list.split(';')) assert(spec.split(':').length === 4 && spec.split(':')[3].split('/').every(Boolean) && ART[spec.split(':')[0]], '구조도가 잘못됨: ' + spec);
 }
 for (const c of Object.values(require('./questions.js').CHAPTERS).flat()) for (const [term] of c.terms) {
   const parts = STORY[term]?.[2].split('|');

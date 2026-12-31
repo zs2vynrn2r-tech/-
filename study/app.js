@@ -375,20 +375,28 @@ const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></
 function learn(i, step) {
   const c = CHAPTERS[subject][i];
   // 용어마다 배경 → 내용 → 결과로 도식이 이어지고, 외우기는 마지막 1장
-  // 챕터 순서는 과목이 하나라 SECTIONS의 순서와 같다
-  const sections = SECTIONS[i].split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/));
-  const order = [], slides = sections.flatMap(([, art, title, ids], n) => {
+  // [그림, 이름, 용어 번호]. SECTIONS에 없는 챕터는 용어 하나가 한 구분
+  const sections = SECTIONS[c.name]?.split(';').map(p => p.match(/^(\w+) (.+) ([\d,]+)$/).slice(1))
+    || c.terms.map(([term], t) => [STORY[term][2].split(':')[0], term, String(t)]);
+  const order = [], slides = sections.flatMap(([art, title, ids], n) => {
     const terms = ids.split(',').map(t => c.terms[t]);
     order.push(...terms);
     const sec = `${n + 1}. ${title}`;
-    return [{ art, sec, say: terms.map(([term]) => term).join(', ') }, ...terms.flatMap(([term]) => {
+    return [{ art, sec, say: terms.length > 1 ? terms.map(([term]) => term).join(', ') : terms[0][1] }, ...terms.flatMap(([term]) => {
       const [why, result, chain] = STORY[term], base = { term, chain, sec };
       const looks = NOTES[term][0].split(/(?<=[.!?][”’"』」)]?)\s+/).filter(Boolean);
       return [{ ...base, part: 0, say: why }, ...looks.map(say => ({ ...base, part: 1, say })), { ...base, part: 2, say: result }];
     })];
   });
   const kings = CHART[c.name]?.split(';') || [];
-  slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1).join(' — ') })), { memorize: true });
+  const [video, points, dates] = LECTURE[c.name];
+  // 왕은 한 명씩 따로 보고, 끝에서 순서를 한눈에 모아 본다
+  const eras = ERA[c.name]?.split(';'), table = TABLES[c.name];
+  slides.push(...kings.map((spec, k) => ({ king: k + 1, say: spec.split(':').slice(1, 3).join(' — ') })),
+    ...(kings.length ? [{ head: '한눈에', say: '왕의 순서를 한 번에 훑어보세요.' }] : []),
+    ...(table ? [{ head: '세기별 비교', say: '같은 때에 다른 나라에서는 누가 있었는지 가로로 읽어 보세요.' }] : []),
+    ...(dates ? [{ head: '연표', say: '때를 묶어서, 위에서 아래로 일어난 순서입니다.' }] : []),
+    { head: '강의 핵심', say: "최태성TV '7일의 기적' 강의를 짧게 다시 적었습니다." }, { memorize: true });
   const review = step === -1;
   if (review) step = slides.length - 1;
   if (step === undefined) { // 보던 곳부터
@@ -408,7 +416,7 @@ function learn(i, step) {
   const out = btn('', 'crumb', () => chapter(i));
   out.id = 'leave';
   out.innerHTML = SVG('M15 5l-7 7 7 7');
-  out.append(el('span', s.term ? `${s.sec} | ${s.term}` : s.king ? `${c.name} | 순서 잡기` : c.name));
+  out.append(el('span', s.term ? `${s.sec} | ${s.term}` : s.king ? `${c.name} | ${s.king}. ${kings[s.king - 1].split(':')[1]}` : s.head ? `${c.name} | ${s.head}` : c.name));
   top.append(out, bar(step + 1, slides.length, '개념 진행'), el('b', Math.round((step + 1) / slides.length * 100) + '%'));
 
   const stage = el('div', '', 'stage');
@@ -432,14 +440,16 @@ function learn(i, step) {
     }
     const hide = btn('가리고 떠올리기', 'btn');
     const all = el('div', '', 'recall');
-    if (kings.length) all.append(tree(c.name, kings.length));
+    if (kings.length) all.append(tree(c.name));
+    if (table) all.append(eraTable(table));
+    if (dates) all.append(timeline(dates));
     all.append(list);
     hide.onclick = () => {
       const on = all.classList.toggle('hide');
       hide.textContent = on ? '모두 보기' : '가리고 떠올리기';
       all.querySelectorAll('.open').forEach(li => li.classList.remove('open'));
     };
-    all.onclick = e => e.target.closest('.tree li')?.classList.toggle('open');
+    all.onclick = e => e.target.closest('.tree li, .timeline li')?.classList.toggle('open');
     stage.append(el('h2', '이제 외울 것'), hide, all);
     say.textContent = '가린 뒤에는 이름이나 용어를 누르면 답이 열립니다.';
     caption.append(btn('마무리 퀴즈', 'btn primary', () => closing(i)));
@@ -448,12 +458,36 @@ function learn(i, step) {
     mark.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[s.art]}</svg>`;
     mark.append(el('h2', s.sec));
     const trail = el('ol', '');
-    trail.append(...sections.map(([, , title], n) => el('li', `${n + 1}. ${title}`, `${n + 1}. ${title}` === s.sec ? 'now' : '')));
+    trail.append(...sections.map(([, title], n) => el('li', `${n + 1}. ${title}`, `${n + 1}. ${title}` === s.sec ? 'now' : '')));
     mark.append(trail);
     stage.append(mark);
     say.textContent = s.say;
+  } else if (s.head === '한눈에') {
+    stage.append(el('h2', s.head), tree(c.name));
+    say.textContent = s.say;
+  } else if (s.head === '세기별 비교') {
+    stage.append(el('h2', s.head), eraTable(table));
+    say.textContent = s.say;
+  } else if (s.head === '연표') {
+    stage.append(el('h2', s.head), timeline(dates));
+    say.textContent = s.say;
+  } else if (s.head) {
+    const list = el('ul', '', 'points');
+    list.append(...points.split(';').map((x, k) => { const li = el('li', x); li.style.animationDelay = `${k * .12}s`; return li; }));
+    const watch = el('a', '이 강의 영상 보기', 'apply');
+    watch.href = `https://www.youtube.com/watch?v=${video}&list=${PLAYLIST}`;
+    watch.target = '_blank';
+    watch.rel = 'noopener';
+    stage.append(el('h2', s.head), list, watch);
+    say.textContent = s.say;
   } else if (s.king) {
-    stage.append(tree(c.name, s.king, true));
+    const [art, name, , items] = kings[s.king - 1].split(':');
+    const card = el('div', '', 'divider'), deeds = el('ul', '', 'points'), trail = el('ol', '');
+    card.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
+    deeds.append(...items.split('/').map((x, k) => { const li = el('li', x); li.style.animationDelay = `${.2 + k * .12}s`; return li; }));
+    trail.append(...kings.map((spec, k) => el('li', `${k + 1}. ${spec.split(':')[1]}`, k + 1 === s.king ? 'now' : '')));
+    card.append(el('h2', `${s.king}. ${name}`), el('p', eras[s.king - 1], 'when'), deeds, trail);
+    stage.append(card);
     say.textContent = s.say;
   } else {
     // 배경은 그림 하나, 내용에서 둘째가 이어지고, 결과에서 셋째로 넘어간다. 새로 나온 것만 움직인다.
@@ -499,20 +533,46 @@ function learn(i, step) {
   help.setAttribute('aria-label', '넘기는 방법');
   box.append(top, prev, stage, next, caption, help);
   show('study', box);
-  if (s.king) stage.querySelector('.tree li:last-child').scrollIntoView({ block: 'nearest' });
   (last ? caption.querySelector('button') : next).focus({ preventScroll: true });
 }
 
-// 왕·정부 구조도. 앞에서부터 shown개까지 점선으로 잇고, fresh면 마지막 것만 움직인다.
-function tree(chapter, shown, fresh) {
+// 왕·정부 구조도. 점선으로 잇고 세기가 바뀌면 제목을 넣는다.
+function tree(chapter) {
   const list = el('ol', '', 'tree');
-  CHART[chapter].split(';').slice(0, shown).forEach((spec, k) => {
-    const [art, name, did] = spec.split(':'), li = el('li', '', fresh && k === shown - 1 ? 'new' : '');
+  const eras = ERA[chapter].split(';');
+  CHART[chapter].split(';').forEach((spec, k) => {
+    if (eras[k] !== eras[k - 1]) list.append(el('li', eras[k], 'era'));
+    const [art, name, did] = spec.split(':'), li = el('li', '');
     li.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
     li.append(el('strong', name), el('span', did));
     list.append(li);
   });
   return list;
+}
+
+// '연도:사건;…'을 위에서부터 차례로 나타나는 연표로
+function timeline(dates) {
+  const list = el('ol', '', 'timeline');
+  let last;
+  dates.split(';').forEach((row, k) => {
+    const [year, ...what] = row.split(':'), li = el('li', ''), when = era(year);
+    if (when !== last) list.append(el('li', last = when, 'era'));
+    li.style.animationDelay = `${k * .12}s`;
+    li.append(el('strong', year), el('span', what.join(':')));
+    list.append(li);
+  });
+  return list;
+}
+
+// 열 하나(이 챕터의 나라)를 강조한 세기별 표
+function eraTable([[heads, ...rows], mine]) {
+  const t = el('table', '', 'eras'), row = (cells, tag) => {
+    const tr = el('tr', '');
+    tr.append(...cells.map((x, k) => el(k && tag === 'td' ? 'td' : 'th', x.replaceAll('/', '\n'), k === mine + 1 ? 'mine' : '')));
+    return tr;
+  };
+  t.append(row(['세기', ...heads], 'th'), ...rows.map(r => row(r, 'td')));
+  return t;
 }
 
 // 모의고사: 왼쪽은 이어서 공부할 곳, 오른쪽은 회차 목록. 새 회차부터.
