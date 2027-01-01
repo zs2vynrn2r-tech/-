@@ -393,7 +393,12 @@ function wrongNotes(i) {
 // 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
 const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면]. 이 기기에만 둔다.
 // 그림 2~3개. 지루하지 않게 장면마다 배치를 돌려 쓴다
-const LAYOUTS = ['flow', 'hero', 'tiles', 'steps', 'zig', 'badge'];
+const LAYOUTS = ['hero', 'tiles', 'steps', 'zig', 'badge'];
+// 문장에서 찾은 그림이 셋이 안 되면 주제의 그림으로 채운다
+function fill(found, spare) {
+  for (const [art, label] of spare) if (found.length < 3 && !found.some(f => f[0] === art || f[1] === label)) found.push([art, label]);
+  return found;
+}
 function picture(found, step) {
   const d = el('div', '', `diagram n${found.length} v-${found.length < 2 ? 'badge' : LAYOUTS[step % LAYOUTS.length]}`);
   found.forEach(([art, label], k) => {
@@ -515,8 +520,7 @@ function learn(i, step) {
     stage.append(el('h2', s.head), timeline(dates));
     say.textContent = s.say;
   } else if (s.head) { // 강의 핵심: 한 장에 한 문장
-    const found = scene(s.say);
-    if (found.length < 2) found.push([s.back[0], s.back[1]]);
+    const found = fill(scene(s.say), [s.back, ...sections].map(x => [x[0], x[1]]));
     const watch = el('a', '이 강의 영상 보기', 'apply');
     watch.href = `https://www.youtube.com/watch?v=${video}&list=${PLAYLIST}`;
     watch.target = '_blank';
@@ -533,11 +537,9 @@ function learn(i, step) {
     stage.append(card);
     say.textContent = s.say;
   } else {
-    // 문장 속 낱말로 그림을 짓고, 낱말이 모자라면 용어의 도식(배경·내용은 앞 두 칸, 결과는 뒤 두 칸)으로 채운다
-    const [one, rel1, two, rel2, three] = s.chain.split('|').map(x => x.split(':'));
-    const found = scene(s.say);
-    const chain = s.part === 2 ? [two, three] : [one, two];
-    for (const [art, label] of chain) if (found.length < 2 && !found.some(f => f[0] === art)) found.push([art, label]);
+    // 문장 속 낱말로 그림을 짓고, 모자라면 용어의 도식(배경·내용은 앞부터, 결과는 뒤부터)으로 채운다
+    const [one, , two, , three] = s.chain.split('|').map(x => x.split(':'));
+    const found = fill(scene(s.say), s.part === 2 ? [two, three, one] : [one, two, three]);
     stage.append(picture(found, step));
     say.textContent = s.say;
   }
