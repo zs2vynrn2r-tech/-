@@ -387,3 +387,14 @@ dialog.ask::backdrop { background: rgb(0 0 0 / .5); }
   .v-zig > .node:nth-child(3) { margin-top: 48px; }
 }
 @media (max-height: 700px) and (max-width: 360px) { .diagram.v-badge { gap: 4px 12px; } .diagram.v-badge .node { gap: 4px; } .diagram.v-badge .node strong { font-size: 15px; } }
+/* 경제 공부 */
+.econ { display: grid; gap: 8px; word-break: keep-all; }
+.econ h2, .econ h3, .econ p { margin: 0; }
+.econ h3 { margin-top: 8px; font-size: 15px; color: var(--point-ink); }
+.econ .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.econ .stat h3 { margin: 0; color: var(--text-1); }
+.econ .stat strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.econ .stat small, .econ .stat p { grid-column: 1 / -1; color: var(--text-2); }
+.econ .term { padding: 8px 12px; border-radius: 12px; background: var(--point-soft); }
+.econ .src { color: var(--point-ink); min-height: 44px; display: inline-flex; align-items: center; }
+.econ { margin-bottom: 12px; }

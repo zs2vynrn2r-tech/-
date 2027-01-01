@@ -115,4 +115,7 @@ assert.strictEqual(paperUrl('기본', 79), 'https://www.historyexam.go.kr/web/qb
 assert.strictEqual(paperUrl('기본', 80), null);
 assert.strictEqual(paperPdf('기본', 79), 'papers/3-79.pdf');
 assert.strictEqual(paperPdf('기본', 80), null);
+const ECON = require('./econ.js');
+assert(ECON.stats.every(s => s.length === 4) && ECON.issues.length);
+for (const s of ECON.issues) assert(s.title && s.what && s.why && s.me && s.quiz[1][s.quiz[2]] && s.src.every(([, u]) => u.startsWith('https://')), s.title);
 console.log('ok', all.length, '챕터', Object.values(CHAPTERS).flat().length);

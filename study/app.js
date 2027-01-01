@@ -176,9 +176,44 @@ function home() {
     card.append(el('h2', name), actions);
     return card;
   });
+  // 경제는 관리자(나)의 홈에만 보인다
+  if (!$('admin').hidden) {
+    const card = el('section', '', 'card subject');
+    card.append(el('h2', '경제 공부'), el('p', `요즘 이슈와 지표, ${ECON.date} 기준`), btn('보러 가기', 'btn', economy));
+    cards.push(card);
+  }
   show('home', goal, todayCard(), ...cards);
   const key = planKey();
   if (session && !store(key) && asked !== key) { asked = key; askMinutes(); }
+}
+
+// 경제 공부: 지표 흐름과 이슈. 내용은 econ.js
+function economy() {
+  const link = ([label, href]) => Object.assign(el('a', label, 'src'), { href, target: '_blank', rel: 'noopener' });
+  const stats = el('section', '', 'card econ');
+  stats.append(el('h2', '지표 흐름'), ...ECON.stats.map(([name, value, when, up]) => {
+    const row = el('div', '', 'stat');
+    row.append(el('h3', name), el('strong', value), el('small', when), el('p', `오르면: ${up}`));
+    return row;
+  }));
+  const issues = ECON.issues.map((s, i) => {
+    const card = el('section', '', 'card econ');
+    card.append(el('h2', `${i + 1}. ${s.title}`));
+    for (const [head, text] of [['무슨 일', s.what], ['왜', s.why], ['나에게', s.me]]) card.append(el('h3', head), el('p', text));
+    for (const [term, meaning] of s.terms) card.append(el('p', `${term}: ${meaning}`, 'term'));
+    const [question, choices, answer, explain] = s.quiz, feedback = el('p', '');
+    feedback.setAttribute('role', 'status');
+    const buttons = choices.map((choice, k) => btn(choice, 'choice', () => {
+      buttons.forEach(b => b.disabled = true);
+      buttons[answer].classList.add('right');
+      if (k !== answer) buttons[k].classList.add('wrong');
+      feedback.textContent = `${k === answer ? '맞았어요.' : '다시 볼까요.'} ${explain}`;
+    }));
+    card.append(el('h3', question), ...buttons, feedback, ...s.src.map(link));
+    return card;
+  });
+  show('econ', btn('홈으로', 'btn', home), el('h1', '경제 공부'), el('p', `${ECON.date} 기준. 투자 권유가 아니라 공부용입니다.`), stats, ...issues);
+  scrollTo(0, 0);
 }
 
 // 오늘의 공부표. 하루에 한 번 시간을 묻고, 그날 할 것을 정해 이 기기에 둔다.
@@ -830,7 +865,10 @@ async function enter() {
   $('study').hidden = $('logout').hidden = false;
   progress = store('progress:' + session.user) || {};
   home();
-  report().then(rows => $('admin').hidden = !rows.length).catch(() => {});
+  report().then(rows => {
+    $('admin').hidden = !rows.length;
+    if (rows.length && view === 'home') home(); // 관리자에게만 보이는 카드를 그린다
+  }).catch(() => {});
   await sync();
   if (view === 'home') home(); // 다른 화면에 있으면 다시 그리지 않는다
 }

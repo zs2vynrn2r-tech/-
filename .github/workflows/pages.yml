@@ -24,7 +24,7 @@ jobs:
         run: |
           mkdir _site
           cd study
-          cp index.html style.css questions.js notes.js story.js art.js lecture.js answers.js logic.js app.js ../_site/
+          cp index.html style.css questions.js notes.js story.js art.js lecture.js answers.js logic.js econ.js app.js ../_site/
           # index.html이 부르는 파일이 빠지면 배포를 멈춘다
           for f in $(grep -oE '(src|href)="[a-z-]+\.(js|css)"' index.html | cut -d'"' -f2); do test -f "../_site/$f"; done
       - uses: actions/upload-pages-artifact@v3
