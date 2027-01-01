@@ -60,6 +60,11 @@ for (const [name, list] of Object.entries(COMPARE)) for (const x of list) {
 const { scene } = require('./logic.js');
 assert.deepStrictEqual(scene('농사가 시작되자 토기를 만들고 마을을 이루었다'), [['sprout', '농사'], ['pot', '토기'], ['house', '마을']]);
 assert.deepStrictEqual(scene('그러나 시간이 지난 뒤'), []);
+const { layoutFor } = require('./logic.js');
+assert.strictEqual(layoutFor('농사가 시작되자 마을이 생겨 그래서 정착했다', ['농사', '마을']), 'flow');
+assert.strictEqual(layoutFor('한의 공격 뒤 멸망했다', ['공격', '삼국 문화의 일본 전파']), 'steps');
+assert.strictEqual(layoutFor('컸지만 멸망했다', ['무역', '멸망']), 'zig');
+assert.strictEqual(layoutFor('불교·태학·율령을 두었다', ['불교', '태학', '율령'], 1), 'tiles');
 const { era } = require('./logic.js'), { ERA, TABLES } = require('./story.js');
 assert.deepStrictEqual(['기원전 8000년경', '기원전 108년', '기원전 5세기경', '676년', '700년', '701년', '1281년경', '1919년'].map(era), ['선사 시대', '기원전 2세기', '기원전 5세기', '7세기', '7세기', '8세기', '13세기', '1910년대']);
 assert.deepStrictEqual(Object.keys(ERA), Object.keys(CHART));

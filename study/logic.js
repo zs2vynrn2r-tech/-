@@ -155,4 +155,13 @@ function scene(text, max = 3) {
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { scene, era, merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan };
+// 문장의 짜임에 맞는 그림 배치. 흐름은 한 줄(이름이 길면 세로), 대조는 지그재그, 나열은 타일
+function layoutFor(text, labels, step = 0) {
+  if (labels.length < 2) return 'badge';
+  const row = labels.every(x => x.length <= 7) ? 'flow' : 'steps';
+  if (/지만|반면|대신|였으나|했으나/.test(text)) return 'zig';
+  if (/뒤|이후|그래서|때문|면서|하자 |되자 |생기자|아서 |어서 |려고 |위해 |필요|멸망/.test(text)) return row;
+  if (labels.length === 3 && /[·,]| [가-힣]+[와과] /.test(text)) return step % 2 ? 'tiles' : 'badge';
+  return [row, 'hero', row, 'badge', 'tiles'][step % 5];
+}
+if (typeof module !== 'undefined') module.exports = { layoutFor, scene, era, merge, queue, today, dayKey, daysInRow, lastDays, grade, examScore, paperUrl, paperPdf, tipRows, summary, nextExam, plan };
