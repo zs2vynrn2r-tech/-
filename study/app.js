@@ -132,29 +132,48 @@ function show(name, ...children) {
 
 function home() {
   const goal = el('section', '', 'card goal');
-  const exam = nextExam(), days = daysInRow(progress), text = el('div', '');
-  const [, month, date] = exam ? exam.date.split('-').map(Number) : [];
-  text.append(el('h1', exam ? `제${exam.round}회 한능검 · ${month}월 ${date}일` : '다음 시험 일정이 아직 없어요'));
+  const exam = nextExam(), days = daysInRow(progress);
   const terms = CHAPTERS[Object.keys(CHAPTERS)[0]].flatMap(c => c.terms);
+  const name = Object.keys(QUESTIONS)[0], total = QUESTIONS[name].length;
+  const top = el('div', '', 'dhead'), text = el('div', '');
+  if (exam) {
+    const [y, month, date] = exam.date.split('-').map(Number);
+    text.append(el('h1', `제${exam.round}회 한능검`), el('p', `${y}년 ${month}월 ${date}일 ${'일월화수목금토'[new Date(y, month - 1, date).getDay()]}요일`));
+  } else text.append(el('h1', '다음 시험 일정이 아직 없어요'));
+  top.append(text, el('strong', !exam ? '-' : exam.days ? `D-${exam.days}` : 'D-DAY', 'dday'));
+  goal.append(top);
   if (exam) {
     const link = el('a', exam.apply, 'apply'); // 일정은 바뀔 수 있어 공식 누리집으로 잇는다
     Object.assign(link, { href: 'https://www.historyexam.go.kr', target: '_blank', rel: 'noopener' });
-    text.append(link);
+    goal.append(link);
   }
-  text.append(el('p', `개념 ${terms.filter(([t]) => progress['~' + t]).length}/${terms.length}`), el('span', days ? `${days}일째 이어서` : '오늘부터 시작', 'chip'));
-  goal.append(el('strong', !exam ? '-' : exam.days ? `D-${exam.days}` : 'D-DAY', 'dday'), text);
+  const stats = el('dl', '', 'stats');
+  const stat = (label, value, done, max) => {
+    const box = el('div', ''), dd = el('dd', value);
+    if (max) dd.append(bar(done, max, label));
+    box.append(el('dt', label), dd);
+    stats.append(box);
+  };
+  const seen = terms.filter(([t]) => progress['~' + t]).length, right = rightCount(name);
+  stat('본 개념', `${seen}/${terms.length}`, seen, terms.length);
+  stat('맞힌 문제', `${right}/${total}`, right, total);
+  stat('이어서 공부', days ? `${days}일째` : '오늘부터');
+  goal.append(stats);
   const cards = Object.keys(QUESTIONS).map(name => {
-    const all = QUESTIONS[name].length, right = rightCount(name), wrong = wrongOf(name).length;
+    const wrong = wrongOf(name).length;
     const card = el('section', '', 'card subject');
-    const icon = el('i', name[0]);
-    icon.setAttribute('aria-hidden', 'true');
-    const info = el('div', '');
-    info.append(el('h2', name), bar(right, all, name + ' 맞힌 문제'), el('small', `${right}/${all} 맞힘`));
     const actions = el('div', '', 'actions');
-    actions.append(btn('챕터 공부', 'btn primary', () => { subject = name; chapters(); }), btn('섞어 10문제', 'btn', () => { subject = name; start(); }));
-    if (wrong) actions.append(btn(`오답 ${wrong}`, 'btn', () => { subject = name; start(wrongOf(name)); }));
-    actions.append(btn('모의고사', 'btn', () => { subject = name; mockExam(); }));
-    card.append(icon, info, actions);
+    const tile = (label, note, art, go) => {
+      const b = btn('', 'tile', go);
+      b.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
+      b.append(el('strong', label), el('small', note));
+      actions.append(b);
+    };
+    tile('챕터 공부', '개념부터 차례로', 'book', () => { subject = name; chapters(); });
+    tile('섞어 10문제', '짧게 점검', 'pen', () => { subject = name; start(); });
+    if (wrong) tile(`오답 ${wrong}`, '틀린 것만 다시', 'crack', () => { subject = name; start(wrongOf(name)); });
+    tile('모의고사', '기출 한 회 채점', 'scroll', () => { subject = name; mockExam(); });
+    card.append(el('h2', name), actions);
     return card;
   });
   show('home', goal, todayCard(), ...cards);
@@ -216,15 +235,17 @@ function todayCard() {
     subject = subjectName;
     learn(p.reviews.at(-1), -1);
   });
-  for (const i of p.chapters) task(list[i].name, '개념 → 외우기 → 마무리 퀴즈, 약 12분', chapterDone(list[i]), () => { subject = subjectName; learn(i); });
+  for (const i of p.chapters) task(list[i].name, '개념, 외우기, 마무리 퀴즈, 약 12분', chapterDone(list[i]), () => { subject = subjectName; learn(i); });
   for (const n of p.rounds) task(`기출 제${n}회 ${p.half ? '절반 (1~25번)' : '한 회'}`, p.half ? '약 50분, 풀고 OMR 채점' : '약 100분, 풀고 채점한 뒤 틀린 것 확인',
     (progress[`!심화:${n}`]?.[1] || 0) >= p.since, () => { subject = subjectName; mockExam(); omr(subjectName, '심화', String(n)); });
   if (p.quiz) task('섞어 10문제', '약 10분', today(progress).total >= GOAL, () => { subject = subjectName; start(); });
 
   const all = items.children.length, finished = items.querySelectorAll('.done').length;
   const head = el('div', '', 'head');
-  head.append(el('strong', `오늘의 공부표 ${finished}/${all}`), btn(`${p.minutes}분 · 바꾸기`, 'text', askMinutes));
-  box.append(head, items);
+  head.append(el('h2', `오늘의 공부표 ${finished}/${all}`), btn(`${p.minutes}분, 바꾸기`, 'text', askMinutes));
+  box.append(head, ...(all ? [bar(finished, all, '오늘 할 일')] : []), items);
+  const next = items.querySelector('li:not(.done) .task');
+  if (next) box.append(btn(finished ? '이어서 하기' : '시작하기', 'btn primary wide', () => next.click()));
   if (!all) box.append(el('p', '시간이 짧으면 오답만이라도 한 번 보세요.'));
   if (p.short) box.append(el('p', `시험 전에 기출을 충분히 돌리려면 하루 ${p.need}챕터(약 ${p.need * 12}분)는 필요해요.`, 'warn'));
   return box;
@@ -371,6 +392,19 @@ function wrongNotes(i) {
 
 // 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
 const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면]. 이 기기에만 둔다.
+// 그림 2~3개를 점선으로 잇는다
+function picture(found) {
+  const d = el('div', '', 'diagram n' + found.length);
+  found.forEach(([art, label], k) => {
+    const n = el('div', '', 'node new' + (k === found.length - 1 ? ' to' : ''));
+    n.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
+    n.append(el('strong', label));
+    n.style.animationDelay = `${k * .18}s`;
+    if (k) d.append(el('div', '', 'link new'));
+    d.append(n);
+  });
+  return d;
+}
 const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; // 코드에 적은 고정 문자열만
 function learn(i, step) {
   const c = CHAPTERS[subject][i];
@@ -400,7 +434,7 @@ function learn(i, step) {
     ...(kings.length ? [{ head: '한눈에', say: '왕의 순서를 한 번에 훑어보세요.' }] : []),
     ...(table ? [{ head: '세기별 비교', say: '같은 때에 다른 나라에서는 누가 있었는지 가로로 읽어 보세요.' }] : []),
     ...(dates ? [{ head: '연표', say: '때를 묶어서, 위에서 아래로 일어난 순서입니다.' }] : []),
-    { head: '강의 핵심', say: "최태성TV '7일의 기적' 강의를 짧게 다시 적었습니다." }, ...compare.map(t => ({ head: '한눈 비교', table: t, say: '다른 점만 골라 가로로 비교해 보세요.' })), { memorize: true });
+    ...points.split(';').map((say, k, all) => ({ head: '강의 핵심', say, count: `${k + 1}/${all.length}`, art: null, back: sections[k % sections.length] })), ...compare.map(t => ({ head: '한눈 비교', table: t, say: '다른 점만 골라 가로로 비교해 보세요.' })), { memorize: true });
   const review = step === -1;
   if (review) step = slides.length - 1;
   if (step === undefined) { // 보던 곳부터
@@ -479,14 +513,14 @@ function learn(i, step) {
   } else if (s.head === '연표') {
     stage.append(el('h2', s.head), timeline(dates));
     say.textContent = s.say;
-  } else if (s.head) {
-    const list = el('ul', '', 'points');
-    list.append(...points.split(';').map((x, k) => { const li = el('li', x); li.style.animationDelay = `${k * .12}s`; return li; }));
+  } else if (s.head) { // 강의 핵심: 한 장에 한 문장
+    const found = scene(s.say);
+    if (found.length < 2) found.push([s.back[0], s.back[1]]);
     const watch = el('a', '이 강의 영상 보기', 'apply');
     watch.href = `https://www.youtube.com/watch?v=${video}&list=${PLAYLIST}`;
     watch.target = '_blank';
     watch.rel = 'noopener';
-    stage.append(el('h2', s.head), list, watch);
+    stage.append(el('h2', `${s.head} ${s.count}`), picture(found), watch);
     say.textContent = s.say;
   } else if (s.king) {
     const [art, name, , items] = kings[s.king - 1].split(':');
@@ -498,21 +532,12 @@ function learn(i, step) {
     stage.append(card);
     say.textContent = s.say;
   } else {
-    // 배경은 그림 하나, 내용에서 둘째가 이어지고, 결과에서 셋째로 넘어간다. 새로 나온 것만 움직인다.
-    const [one, rel1, two, rel2, three] = s.chain.split('|');
-    const fresh = s.part !== 1 || slides[step - 1]?.part !== 1;
-    const node = (spec, cls) => {
-      const [name, label] = spec.split(':'), n = el('div', '', 'node ' + cls);
-      n.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[name]}</svg>`; // art.js의 고정 그림만
-      n.append(el('strong', label));
-      return n;
-    };
-    const link = rel => el('div', rel, 'link' + (fresh ? ' new' : ''));
-    const d = el('div', '', 'diagram');
-    if (s.part === 0) d.append(node(one, 'to new'));
-    else if (s.part === 1) d.append(node(one, ''), link(rel1), node(two, fresh ? 'to new' : 'to'));
-    else d.append(node(two, ''), link(rel2), node(three, 'to new'));
-    stage.append(d);
+    // 문장 속 낱말로 그림을 짓고, 낱말이 모자라면 용어의 도식(배경·내용은 앞 두 칸, 결과는 뒤 두 칸)으로 채운다
+    const [one, rel1, two, rel2, three] = s.chain.split('|').map(x => x.split(':'));
+    const found = scene(s.say);
+    const chain = s.part === 2 ? [two, three] : [one, two];
+    for (const [art, label] of chain) if (found.length < 2 && !found.some(f => f[0] === art)) found.push([art, label]);
+    stage.append(picture(found));
     say.textContent = s.say;
   }
 

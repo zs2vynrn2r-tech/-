@@ -57,6 +57,9 @@ for (const [name, list] of Object.entries(COMPARE)) for (const x of list) {
   const rows = [].concat(x)[0].split(';').map(r => r.split('|'));
   assert(rows.length > 1 && rows.every(r => r.length === rows[0].length && r.every(Boolean)), name + ' 비교표 칸 수');
 }
+const { scene } = require('./logic.js');
+assert.deepStrictEqual(scene('농사가 시작되자 토기를 만들고 마을을 이루었다'), [['sprout', '농사'], ['pot', '토기'], ['house', '마을']]);
+assert.deepStrictEqual(scene('그러나 시간이 지난 뒤'), []);
 const { era } = require('./logic.js'), { ERA, TABLES } = require('./story.js');
 assert.deepStrictEqual(['기원전 8000년경', '기원전 108년', '기원전 5세기경', '676년', '700년', '701년', '1281년경', '1919년'].map(era), ['선사 시대', '기원전 2세기', '기원전 5세기', '7세기', '7세기', '8세기', '13세기', '1910년대']);
 assert.deepStrictEqual(Object.keys(ERA), Object.keys(CHART));
