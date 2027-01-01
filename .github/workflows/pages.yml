@@ -1,0 +1,34 @@
+name: pages
+on:
+  push:
+    branches: [claude/friendly-bell-1y9svw]
+    paths: ['study/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node study/test.js
+      - name: 사이트에 필요한 파일만 담기
+        run: |
+          mkdir _site
+          cd study
+          cp index.html style.css questions.js notes.js story.js art.js lecture.js answers.js logic.js app.js ../_site/
+          # index.html이 부르는 파일이 빠지면 배포를 멈춘다
+          for f in $(grep -oE '(src|href)="[a-z-]+\.(js|css)"' index.html | cut -d'"' -f2); do test -f "../_site/$f"; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
