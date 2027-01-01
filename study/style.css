@@ -150,7 +150,7 @@ summary { padding: 12px 0; color: var(--text-1); cursor: pointer; }
 .diagram > .link { flex: 1 1 24px; max-width: 120px; margin-top: 32px; padding: 0 8px; }
 .node { display: grid; justify-items: center; gap: 12px; text-align: center; color: var(--text-1); }
 .node svg { width: 64px; height: 64px; fill: currentColor; stroke: none; }
-.node .o { fill: var(--bg); }
+.node .o { fill: var(--hole, var(--bg)); }
 .node strong { font-size: 20px; line-height: 1.4; text-wrap: balance; }
 .node.to { color: var(--point-ink); }
 .link { margin-top: 8px; padding: 0 12px; color: var(--point-ink); font-size: 14px; font-weight: 600; text-align: center; }
@@ -342,3 +342,41 @@ dialog.ask::backdrop { background: rgb(0 0 0 / .5); }
 .diagram > .link { min-width: 20px; padding: 0; margin-inline: 4px; }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .stage .apply { color: var(--point-ink); font-weight: 600; }
+/* 개념 그림 배치: 크게 하나, 색 타일, 세로 순서, 지그재그, 동그라미 */
+.v-badge svg, .v-hero > .node:first-child svg { width: 112px; height: 112px; padding: 24px; border-radius: 50%; background: var(--point-soft); --hole: var(--point-soft); }
+.diagram.v-badge.n3 .node svg { width: 88px; height: 88px; padding: 18px; }
+.diagram.v-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: 24px 16px; max-width: 420px; }
+.v-hero > .node:first-child { grid-column: 1 / -1; }
+.v-hero.n2 > .node:last-child { grid-column: 1 / -1; }
+.v-hero > .node:first-child svg { width: 144px; height: 144px; padding: 28px; }
+.v-hero > .link, .v-tiles > .link { display: none; }
+.diagram.v-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 420px; }
+.v-tiles > .node { align-content: center; min-height: 148px; padding: 16px 8px; border-radius: 24px; background: var(--point-soft); --hole: var(--point-soft); }
+.v-tiles > .node.to { background: var(--point); color: var(--on-point); --hole: var(--point); }
+.v-tiles.n3 > .node.to { grid-column: 1 / -1; min-height: 120px; }
+.diagram.v-steps { flex-direction: column; align-items: stretch; max-width: 300px; }
+.v-steps > .node { flex: none; grid-template-columns: 72px minmax(0, 1fr); justify-items: start; align-items: center; gap: 16px; padding: 8px 16px; border-radius: 99px; background: var(--sky-soft); --hole: var(--sky-soft); text-align: left; }
+.v-steps > .node.to { background: var(--point-soft); --hole: var(--point-soft); }
+.v-steps > .node svg { justify-self: center; }
+.diagram.v-steps > .link { flex: none; align-self: flex-start; width: 0; min-width: 0; height: 24px; margin: 0 0 0 52px; border-left: 2px dashed currentColor; }
+.v-steps > .link::after { content: none; }
+.diagram.v-zig { align-items: flex-start; }
+.v-zig > .node:nth-child(3) { margin-top: 88px; }
+.diagram.v-zig > .link { margin-top: 72px; }
+.v-zig.n3 > .link:nth-child(2) { rotate: 24deg; }
+.v-zig.n3 > .link:nth-child(4) { rotate: -24deg; }
+.v-zig.n2 > .link { rotate: 24deg; }
+.v-steps > .node.new { animation-name: slide; }
+.v-zig > .node.new { animation-name: drop; }
+.v-tiles > .node.new { animation-name: rise; }
+@keyframes slide { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-40px); } }
+@media (max-height: 700px) {
+  .v-badge svg, .v-hero > .node:first-child svg { width: 88px; height: 88px; padding: 18px; }
+  .v-tiles > .node, .v-tiles.n3 > .node.to { min-height: 0; padding: 8px; gap: 4px; }
+  .v-steps > .node { padding: 4px 12px; }
+  .v-steps > .node svg { width: 36px; height: 36px; }
+  .diagram.v-steps > .link { height: 10px; }
+  .v-hero { gap: 12px 16px; }
+  .v-zig > .node:nth-child(3) { margin-top: 48px; }
+}

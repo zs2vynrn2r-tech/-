@@ -392,9 +392,10 @@ function wrongNotes(i) {
 
 // 개념 공부: 화면 하나에 그림 하나와 문장 하나. 용어마다 해설 문장들 → 가리고 떠올리기.
 const LESSON = () => 'lesson:' + session.user; // [과목, 챕터 이름, 장면]. 이 기기에만 둔다.
-// 그림 2~3개를 점선으로 잇는다
-function picture(found) {
-  const d = el('div', '', 'diagram n' + found.length);
+// 그림 2~3개. 지루하지 않게 장면마다 배치를 돌려 쓴다
+const LAYOUTS = ['flow', 'hero', 'tiles', 'steps', 'zig', 'badge'];
+function picture(found, step) {
+  const d = el('div', '', `diagram n${found.length} v-${found.length < 2 ? 'badge' : LAYOUTS[step % LAYOUTS.length]}`);
   found.forEach(([art, label], k) => {
     const n = el('div', '', 'node new' + (k === found.length - 1 ? ' to' : ''));
     n.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${A[art]}</svg>`; // art.js의 고정 그림만
@@ -520,7 +521,7 @@ function learn(i, step) {
     watch.href = `https://www.youtube.com/watch?v=${video}&list=${PLAYLIST}`;
     watch.target = '_blank';
     watch.rel = 'noopener';
-    stage.append(el('h2', `${s.head} ${s.count}`), picture(found), watch);
+    stage.append(el('h2', `${s.head} ${s.count}`), picture(found, step), watch);
     say.textContent = s.say;
   } else if (s.king) {
     const [art, name, , items] = kings[s.king - 1].split(':');
@@ -537,7 +538,7 @@ function learn(i, step) {
     const found = scene(s.say);
     const chain = s.part === 2 ? [two, three] : [one, two];
     for (const [art, label] of chain) if (found.length < 2 && !found.some(f => f[0] === art)) found.push([art, label]);
-    stage.append(picture(found));
+    stage.append(picture(found, step));
     say.textContent = s.say;
   }
 
